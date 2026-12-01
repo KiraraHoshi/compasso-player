@@ -549,7 +549,8 @@ nav button[data-v="temas"]{display:none}
 .o-eng{margin:2px -6px 0 0}
 #v-biblioteca>.row{align-items:flex-start}
 @media (min-width:1000px) and (min-aspect-ratio:4/3){
-  nav{margin:0;padding:24px 12px calc(8px + var(--base));border-radius:0;border:0;border-right:1px solid var(--line);box-shadow:none}
+  /* 1.27.1: painel de vidro solto das bordas, como a barra do player; termina acima dela e alinha com ela à esquerda */
+  nav{margin:16px 0 12px 16px;padding:24px 12px 12px;border-radius:calc(var(--radius) + 6px);border:1px solid color-mix(in srgb,var(--text) 10%,transparent);box-shadow:0 10px 30px -14px rgba(0,0,0,.55);overflow-y:auto}
   nav button{border-radius:calc(var(--radius) * .75)}
   nav button[data-v="temas"]{display:flex}
   .o-eng{display:none}
