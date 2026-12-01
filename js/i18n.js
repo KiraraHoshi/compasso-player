@@ -49,6 +49,7 @@ const EN = {
  "Seu cartão de {0}": "Your {0} card",
  "Modo de teste do apoio ligado": "Supporter test mode on", "Modo de teste": "Test mode", "Frase": "Phrase", "Frase incorreta": "Wrong phrase",
  "Velocidade do modo Edit": "Edit mode speed", "A velocidade segue o modo Edit.": "The speed follows the Edit mode.", "Desligar modo": "Turn mode off",
+ "Modo Edit": "Edit mode", "Muda o som e o visual juntos.": "Changes the sound and the visuals together.", "Modo Edit: {0}. Toque para mudar": "Edit mode: {0}. Tap to change",
  "Modo de teste do apoio desligado": "Supporter test mode off",
  "Escuro": "Dark",
  "Claro": "Light",

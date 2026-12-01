@@ -2914,7 +2914,7 @@ const MINIS = { // miniaturas dos visuais (desenhos simples, no traço dos ícon
 function abrirPersonalizar() {
   const liga = (k, rotulo) => `<div class="opt"><span id="pz-l-${k}">${rotulo}</span><button class="tg" data-tg="${k}" role="switch" aria-checked="${!!cfg[k]}" aria-labelledby="pz-l-${k}"></button></div>`;
   const faixa = (k, rotulo, ligado) => `<div class="opt sub-opt"${ligado ? "" : " hidden"}><label for="pz-r-${k}">${rotulo}</label><input type="range" id="pz-r-${k}" data-rg="${k}" min="0.15" max="1" step="0.05" value="${cfg[k]}"></div>`;
-  const html = () => `<div class="minis" role="group" aria-label="${T("Visual do mostrador")}">${Object.entries(VISUAIS).map(([k, n]) => `<button class="mini-v${cfg.visual === k ? " on" : ""}" data-vis="${k}" aria-pressed="${cfg.visual === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${MINIS[k] || MINIS.relogio}</svg><span>${n}</span></button>`).join("")}</div>
+  const html = () => (typeof htmlModoEdit === "function" ? htmlModoEdit() : "") + `<div class="minis" role="group" aria-label="${T("Visual do mostrador")}">${Object.entries(VISUAIS).map(([k, n]) => `<button class="mini-v${cfg.visual === k ? " on" : ""}" data-vis="${k}" aria-pressed="${cfg.visual === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${MINIS[k] || MINIS.relogio}</svg><span>${n}</span></button>`).join("")}</div>
     ${cfg.visual === "led" ? `<p class="t">${T("Cores do LED")}</p>` + chipsDe([["arte", T("Arte da capa")], ["capa", T("Cores da capa")], ["tema", T("Cores do tema")], ["classico", T("Clássico")]], cfg.ledCor, "data-ledcor") : ""}
     ${["aura", "espectro", "anel"].includes(cfg.visual) ? `<p class="t">${T("Formato da capa")}</p>` + chipsDe([["quadrada", T("Quadrada")], ["redonda", T("Redonda")]], cfg.formaCapa === "redonda" ? "redonda" : "quadrada", "data-forma") : "" /* só onde o formato vale: no Relógio e no Vinil a capa é sempre redonda */}
     ${cfg.visual === "aura" ? `<p class="t">${T("Estilo da Aura")}</p>` + chipsDe([["padrao", T("Padrão")], ["phonk", "Phonk"], ["lofi", "Lo-fi"], ["oitenta", T("Anos 80")]], estiloAura() === ESTILOS_AURA.padrao ? "padrao" : cfg.auraEst, "data-estilo") + `` : ""}
@@ -2926,6 +2926,7 @@ function abrirPersonalizar() {
     titulo: T("Personalizar o Tocando"), html: html(), baixa: true,
     clique(e) {
       const t = e.target;
+      const me = t.closest("[data-modo-edit]"); if (me) { escolherModo(me.dataset.modoEdit); refazer(); const b = $("sheet-b").querySelector(`[data-modo-edit="${cfg.modoEdit}"]`); if (b) b.focus(); return; } // 1.28
       const v = t.closest("[data-vis]"); if (v) { escolherVisual(v.dataset.vis); refazer(); const b = $("sheet-b").querySelector(`[data-vis="${v.dataset.vis}"]`); if (b) b.focus(); return; }
       const lc = t.closest("[data-ledcor]"); if (lc) { cfg.ledCor = lc.dataset.ledcor; salvarCfg(); ledId = null; prepararLed(cur()); return refazer(); }
       const fo = t.closest("[data-forma]"); if (fo) { cfg.formaCapa = fo.dataset.forma; salvarCfg(); aplicarVisual(); return refazer(); }

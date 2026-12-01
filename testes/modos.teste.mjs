@@ -320,6 +320,44 @@ export default [
     },
   },
   {
+    nome: "modos, controles: sem apoio a folha Personalizar não fala em modo Edit e não há selo",
+    hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => { abrirPersonalizar(); await new Promise((ok) => setTimeout(ok, 200)); const s = document.getElementById("selo-modo"); return { texto: document.getElementById("sheet-b").textContent, chips: document.querySelectorAll("[data-modo-edit]").length, selo: !!s && !s.hidden }; });
+      assert.doesNotMatch(r.texto, /Modo Edit|Nightcore|Slowed/);
+      assert.equal(r.chips, 0);
+      assert.equal(r.selo, false);
+    },
+  },
+  {
+    nome: "modos, controles: com apoio, os chips ligam o modo e mostram o selo; o selo abre a folha (não desliga); Desligado esconde o selo",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      await p.avaliar(() => abrirPersonalizar());
+      await p.esperar(() => document.querySelectorAll("[data-modo-edit]").length === 4, 2000);
+      assert.match(await p.avaliar(() => document.getElementById("sheet-b").textContent), /Modo Edit/);
+      await p.clicar('[data-modo-edit="nightcore"]');
+      const s1 = await p.avaliar(() => { const s = document.getElementById("selo-modo"); return [modoAtual(), !s.hidden, s.textContent]; });
+      assert.deepEqual(s1, ["nightcore", true, "Nightcore"]);
+      await p.avaliar(() => fecharFolha()); await new Promise((r) => setTimeout(r, 400));
+      await p.clicar("#selo-modo"); await new Promise((r) => setTimeout(r, 300));
+      const s2 = await p.avaliar(() => [modoAtual(), !!document.querySelector("#sheet-b [data-modo-edit]")]);
+      assert.deepEqual(s2, ["nightcore", true], "o selo abre a folha e o modo continua");
+      await p.clicar('[data-modo-edit=""]');
+      assert.deepEqual(await p.avaliar(() => [modoAtual(), document.getElementById("selo-modo").hidden]), ["", true]);
+    },
+  },
+  {
+    nome: "modos, controles: em 320 px com o modo ligado nada passa da largura",
+    antes: APOIO, hash: "tocando", largura: 320, altura: 640,
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => { escolherModo("slowed"); abrirPersonalizar(); await new Promise((ok) => setTimeout(ok, 300)); return [document.documentElement.scrollWidth, innerWidth, document.getElementById("sheet-b").scrollWidth <= document.getElementById("sheet-b").clientWidth + 1]; });
+      assert.ok(r[0] <= r[1], `página: ${r[0]} > ${r[1]}`);
+      assert.ok(r[2], "a folha não rola para o lado");
+      await p.print("modo-folha-320");
+    },
+  },
+  {
     nome: "modos: um laço só (js/modos.js não pede quadro nem cria relógio)",
     node: true,
     rodar: async () => {

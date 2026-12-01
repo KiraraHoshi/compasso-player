@@ -87,9 +87,18 @@ function escreverModo(z, x, cr, fl, vin) {
   if (fl !== u.fl && fla) { u.fl = fl; fla.style.opacity = fl; }
   if (vin !== u.vin && cam) { u.vin = vin; cam.style.opacity = vin; }
 }
+/* ===================== Controles ===================== */
+/* Linha no topo da folha Personalizar (só com apoio) e selo no Tocando agora com o nome do modo; o selo abre a folha. */
+function htmlModoEdit() {
+  if (!(typeof apoioAtivo === "function" && apoioAtivo())) return "";
+  return `<p class="t">${T("Modo Edit")}</p>` + chipsDe([["", T("Desligado")]].concat(Object.entries(MODOS).map(([k, m]) => [k, m.nome])), modoAtual(), "data-modo-edit")
+    + `<p class="note">${T("Muda o som e o visual juntos.")}</p>`;
+}
+{ const s = document.getElementById("selo-modo"); if (s) s.addEventListener("click", () => abrirPersonalizar()); }
 function aplicarModoVisual() {
   const k = modoAtual();
   if (k) APP.dataset.modo = k; else delete APP.dataset.modo;
+  { const s = document.getElementById("selo-modo"); if (s) { s.hidden = !k; s.textContent = k ? MODOS[k].nome : ""; s.setAttribute("aria-label", k ? T("Modo Edit: {0}. Toque para mudar", MODOS[k].nome) : ""); } }
   const m = receitaModo();
   if (m && m.satura !== 1) DIAL.style.setProperty("--me-sat", String(m.satura)); else DIAL.style.removeProperty("--me-sat");
   if (m && m.grao && typeof prepararGrao === "function") prepararGrao();

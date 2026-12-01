@@ -125,6 +125,8 @@ select.mini-sel{background:transparent;border:1px solid var(--line);border-radiu
 .fx-modo{z-index:4;background:radial-gradient(ellipse 85% 70% at 50% 40%,transparent 50%,rgba(10,0,4,.5) 80%,rgba(4,0,2,.85) 100%)}
 .app[data-modo="slowed"] .fx-modo{background:radial-gradient(ellipse 85% 70% at 50% 40%,rgba(255,170,90,.06) 40%,rgba(40,18,6,.45) 80%,rgba(16,6,2,.8) 100%),var(--grao,none);background-size:auto,192px}
 .fx-flash{z-index:5;background:#fff}
+.modo-selo{position:absolute;z-index:6;left:50%;top:1%;transform:translateX(-50%);padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.modo-selo[hidden]{display:none}
 .meta{text-align:center;width:100%;display:flex;flex-direction:column;gap:2px}
 .meta h1{font-size:24px}
 .seek{width:100%}
