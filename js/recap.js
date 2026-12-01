@@ -14,7 +14,9 @@ function anosRecap() {
 /* até o fim de janeiro o Recap abre no ano que passou (se ele tiver o que mostrar); depois, no ano corrente */
 function anoRecapPadrao(hoje = new Date()) {
   const ano = hoje.getFullYear();
-  return hoje.getMonth() === 0 && segundosDoAno(ano - 1) >= RECAP_MIN ? ano - 1 : ano;
+  if (hoje.getMonth() === 0 && segundosDoAno(ano - 1) >= RECAP_MIN) return ano - 1;
+  if (segundosDoAno(ano) >= RECAP_MIN) return ano;
+  return anosRecap().find((a) => a < ano) || ano; // ano corrente sem o que mostrar: o último ano que tem
 }
 function dadosRecap(ano = anoRecapPadrao()) {
   const pre = ano + "-";
@@ -83,7 +85,7 @@ function abrirRecap(ano = anoRecapPadrao()) {
   }
   if (!emRecap()) { RS.foco = document.activeElement; iniciarEscolhas(); } // trocar de ano mantém as escolhas do cartão
   document.body.dataset.recap = "1";
-  RS.ano = ano; RS.R = R; RS.telas = recapTelas(R); RS.pausa = false; RS.segurou = false;
+  RS.ano = ano; RS.R = R; RS.telas = recapTelas(R); RS.pausa = false; RS.segurou = false; RS.i_mostrado = -1; esquecerCartao();
   const anos = anosRecap();
   el.setAttribute("aria-label", T("Seu {0} em música", ano));
   el.innerHTML = `<div class="rs-caixa"${calmo ? ' data-calmo="1"' : ""}>
@@ -100,7 +102,7 @@ function abrirRecap(ano = anoRecapPadrao()) {
 function fecharRecap() {
   const el = $("recap-st"); if (!el) return;
   clearTimeout(RS.timer); clearTimeout(RS.seg); RS.timer = null; RS.seg = null; RS.pausa = false;
-  el.hidden = true; el.innerHTML = ""; delete document.body.dataset.recap;
+  el.hidden = true; el.innerHTML = ""; delete document.body.dataset.recap; RS.i_mostrado = -1; esquecerCartao();
   if (RS.foco && RS.foco.isConnected) RS.foco.focus();
 }
 function agendarTela() {
@@ -112,11 +114,14 @@ function irTela(i) {
   const el = $("recap-st"); if (!el || !RS.telas.length) return;
   RS.i = Math.max(0, Math.min(RS.telas.length - 1, i));
   el.querySelectorAll(".rs-tela").forEach((s, k) => { s.hidden = k !== RS.i; });
-  el.querySelectorAll(".rs-barras i").forEach((b, k) => { b.className = k < RS.i ? "feita" : k === RS.i ? "agora" : ""; });
+  const antes = RS.i_mostrado;
+  el.querySelectorAll(".rs-barras i").forEach((b, k) => { b.className = k < RS.i ? "feita" : ""; });
+  const barra = el.querySelectorAll(".rs-barras i")[RS.i]; if (barra) { void barra.offsetWidth; barra.className = "agora"; } // repor a classe recomeça a animação da barra
+  RS.i_mostrado = RS.i;
   el.querySelector(".rs-caixa").style.setProperty("--rs-tempo", RECAP.tempo + "ms");
   el.querySelector(".rs-caixa").dataset.ultima = RS.i === RS.telas.length - 1 ? "1" : "";
   const tela = RS.telas[RS.i];
-  if (tela.id === "cartao") prepararCartao(el.querySelector('[data-tela="cartao"]'));
+  if (tela.id === "cartao" && antes !== RS.i) prepararCartao(el.querySelector('[data-tela="cartao"]'));
   agendarTela();
 }
 function ligarSequencia(el) {
@@ -134,21 +139,28 @@ function ligarSequencia(el) {
   el.addEventListener("pointerdown", (e) => {
     if (!ehToque(e)) return;
     RS.segurou = false; clearTimeout(RS.seg);
-    RS.seg = setTimeout(() => { RS.pausa = true; RS.segurou = true; clearTimeout(RS.timer); RS.timer = null; el.querySelector(".rs-caixa").dataset.pausa = "1"; }, 250);
+    try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* evento sintético */ }
+    RS.seg = setTimeout(() => { RS.segurou = true; pausarRecap(true); }, 250);
   });
   const solta = (e) => {
     if (!ehToque(e)) return;
     clearTimeout(RS.seg); RS.seg = null;
-    if (RS.pausa) { RS.pausa = false; el.querySelector(".rs-caixa").dataset.pausa = ""; irTela(RS.i); } // recomeça a tela
+    if (RS.pausa) pausarRecap(false); // recomeça a tela
   };
   el.addEventListener("pointerup", solta);
   el.addEventListener("pointercancel", solta);
 }
 document.addEventListener("keydown", (e) => {
   if (!emRecap() || e.target.closest("select, input")) return;
-  if (e.key === "ArrowRight") { e.preventDefault(); irTela(RS.i + 1); }
-  if (e.key === "ArrowLeft") { e.preventDefault(); irTela(RS.i - 1); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const i = RS.i + (e.key === "ArrowRight" ? 1 : -1); if (i >= 0 && i < RS.telas.length && i !== RS.i) irTela(i); }
+  if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); pausarRecap(!RS.pausa); }
 });
+/* pausa pelo teclado (espaço) ou ao segurar; continuar recomeça a tela atual */
+function pausarRecap(sim) {
+  const cx = $("recap-st") && $("recap-st").querySelector(".rs-caixa"); if (!cx) return;
+  RS.pausa = sim; cx.dataset.pausa = sim ? "1" : "";
+  if (sim) { clearTimeout(RS.timer); RS.timer = null; } else irTela(RS.i);
+}
 document.addEventListener("visibilitychange", () => { if (emRecap()) agendarTela(); }); // app escondido: o relógio para; volta: recomeça
 
 /* ===================== Cartão ===================== */
@@ -166,8 +178,12 @@ const recorte = (img, w, h) => { const iw = img.width, ih = img.height, k = Math
 function desenharDesfocado(c, img, w, h, px) {
   const [sx, sy, sw, sh] = recorte(img, w, h);
   if (px <= 0) return c.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-  if ("filter" in c) { c.save(); c.filter = `blur(${px}px)`; c.drawImage(img, sx, sy, sw, sh, -px * 2, -px * 2, w + px * 4, h + px * 4); c.restore(); return; }
-  const k = Math.max(4, px), tmp = document.createElement("canvas");
+  const k = Math.max(4, px), tmp = document.createElement("canvas"); // sempre numa cópia pequena: barato no celular
+  if ("filter" in c) { // com filtro: desfoca a cópia pequena e amplia
+    tmp.width = Math.max(2, Math.round(w / 4)); tmp.height = Math.max(2, Math.round(h / 4));
+    const g = tmp.getContext("2d"); g.filter = `blur(${Math.max(1, px / 4)}px)`; g.drawImage(img, sx, sy, sw, sh, -px / 2, -px / 2, tmp.width + px, tmp.height + px);
+    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(tmp, 0, 0, w, h); c.restore(); return;
+  }
   tmp.width = Math.max(2, Math.round(w / k)); tmp.height = Math.max(2, Math.round(h / k));
   tmp.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
   c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(tmp, 0, 0, w, h); c.restore();
@@ -281,7 +297,7 @@ async function desenharRecap(op = {}) {
     c.font = `700 ${tam}px ${display}`; c.lineWidth = 7; c.strokeStyle = "rgba(255,255,255,.85)"; c.textAlign = "center"; c.strokeText(String(R.ano), W / 2, 60 + tam * 0.8); c.textAlign = "left";
     c.save(); c.beginPath(); c.arc(W / 2, 860, 352, 0, Math.PI * 2); c.lineWidth = 26; c.strokeStyle = "rgba(255,255,255,.35)"; c.stroke(); c.restore();
     capaRedonda(W / 2, 860, 340);
-    texto(T("Música do ano"), W / 2, 1330, `700 34px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center");
+    if (top) texto(T("Música do ano"), W / 2, 1330, `700 34px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center");
     if (top) { texto(top.t, W / 2, 1420, `700 70px ${display}`, "#fff", W - 160, "center"); texto(top.a, W / 2, 1490, `500 44px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center"); }
     texto(fmtTempo(R.totalAno), W * 0.3, 1680, `800 96px ${display}`, "#fff", W * 0.4, "center");
     texto(T("ouvidas"), W * 0.3, 1740, `600 32px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
@@ -297,11 +313,12 @@ async function desenharRecap(op = {}) {
     c.restore();
     capaRedonda(cx, cy, 320);
     texto(fmtTempo(R.totalAno), W / 2, 1460, `800 150px ${display}`, destaque, W - 160, "center");
-    texto(T("o ponteiro deu {0}", plural(horas, "volta", "voltas")), W / 2, 1530, `600 36px ${corpo}`, "rgba(255,255,255,.8)", W - 160, "center");
+    if (horas >= 1) texto(T("o ponteiro deu {0}", plural(horas, "volta", "voltas")), W / 2, 1530, `600 36px ${corpo}`, "rgba(255,255,255,.8)", W - 160, "center");
     R.art.slice(0, 3).forEach((a, i) => texto(`${i + 1}  ${a.n}`, X + i * ((W - 2 * X) / 3), 1680, `600 38px ${corpo}`, "#fff", (W - 2 * X) / 3 - 20));
   }
   texto("Orolon Player", X, H - 90, `700 34px ${display}`, "rgba(255,255,255,.8)", W / 2);
   if (estilo !== "noite") texto(`Recap ${R.ano}`, W - X, H - 90, `600 30px ${corpo}`, "rgba(255,255,255,.7)", W / 2, "right");
+  if (capaImg && capaImg.close) capaImg.close();
   return new Promise((ok) => cv.toBlob((b) => ok({ blob: b, ano: R.ano }), "image/png"));
 }
 
@@ -327,13 +344,15 @@ function painelCartao(R) {
     <p class="rs-fino rs-nota">${T("A imagem é criada aqui no aparelho. Ela só sai dele se você compartilhar.")}</p>`;
 }
 let cartaoAtual = null, cartaoVez = 0, cartaoEspera = null;
+function esquecerCartao() { if (cartaoAtual) URL.revokeObjectURL(cartaoAtual.url); cartaoAtual = null; cartaoVez++; }
 async function prepararCartao(sec) {
   sec = sec || ($("recap-st") && $("recap-st").querySelector('[data-tela="cartao"]'));
   if (!sec) return;
-  const vez = ++cartaoVez, ano = RS.ano, op = { ...RO };
-  const { blob } = await desenharRecap({ ano, ...op });
-  if (!blob || vez !== cartaoVez || !emRecap() || RS.ano !== ano) return; // uma escolha mais nova já está desenhando
-  if (cartaoAtual) URL.revokeObjectURL(cartaoAtual.url);
+  esquecerCartao(); // enquanto desenha, compartilhar não manda a imagem anterior
+  const vez = cartaoVez, ano = RS.ano, op = { ...RO };
+  let blob = null; try { blob = (await desenharRecap({ ano, ...op })).blob; } catch (e) { blob = null; }
+  if (vez !== cartaoVez || !emRecap() || RS.ano !== ano) return; // uma escolha mais nova já está desenhando
+  if (!blob) return toast(T("Não deu para criar a imagem"));
   cartaoAtual = { blob, ano, op, url: URL.createObjectURL(blob) };
   const img = sec.querySelector(".rs-previa"); if (img) img.src = cartaoAtual.url;
 }
@@ -351,7 +370,7 @@ async function cliqueCartao(e) {
   }
   if (e.target.closest("[data-rtrocar]")) return escolherFundoRecap();
   if (cor && !cor.disabled) { RO.cor = cor.dataset.rcor; return redesenharOpcoes(); }
-  if (!cartaoAtual) return;
+  if (!cartaoAtual) { if (e.target.closest("[data-rshare], [data-rbaixar]")) toast(T("Criando a imagem…")); return; }
   const nome = `recap-${cartaoAtual.ano}.png`;
   if (e.target.closest("[data-rshare]")) {
     const arquivo = new File([cartaoAtual.blob], nome, { type: "image/png" });
@@ -371,7 +390,7 @@ async function guardarFundoRecap(file) {
   let bm = null; try { bm = await createImageBitmap(file); } catch (e) { toast(T("Não deu para abrir essa imagem")); return false; }
   const k = Math.min(1, 1080 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas");
   cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
-  cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height);
+  cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height); if (bm.close) bm.close();
   try { localStorage.setItem(CHAVE_RECAP_FUNDO, cv.toDataURL("image/jpeg", 0.82)); }
   catch (e) { toast(T("Não deu para guardar a imagem: o espaço do app está cheio")); return false; }
   RO.fundo = "proprio"; redesenharOpcoes();
@@ -393,8 +412,19 @@ function criarPlaylistDoAno(ano = anoRecapPadrao()) {
   if (!ids.length) return toast(T("Ainda não tem música deste ano para a playlist"));
   clearTimeout(RS.timer); RS.timer = null; // a sequência espera a pessoa
   const nome = T("Meu {0}", ano), ja = pls.find((p) => !p.auto && p.nome === nome);
-  if (!ja) { novaPlaylist(nome, ids); return toast(T("Playlist \"{0}\" criada com {1}", nome, plural(ids.length, "música", "músicas"))); }
-  confirmar(T("Atualizar \"{0}\"?", nome), T("A playlist já existe. As músicas dela serão trocadas pelas mais ouvidas do ano até agora."), T("Atualizar"), () => {
-    ja.ids = ids; salvarPl(ja); renderPl(); toast(T("Playlist \"{0}\" atualizada", nome));
+  const criar = (n) => { novaPlaylist(n, ids); toast(T("Playlist \"{0}\" criada com {1}", n, plural(ids.length, "música", "músicas"))); agendarTela(); };
+  if (!ja) return criar(nome);
+  abrirFolha({
+    titulo: T("Já existe \"{0}\"", nome),
+    html: `<p style="padding:0 6px">${T("Você pode trocar as músicas dela pelas mais ouvidas do ano até agora ou criar outra playlist.")}</p><div class="btns"><button class="btn" data-sim>${T("Atualizar a existente")}</button><button class="btn ghost" data-outra autofocus>${T("Criar outra")}</button><button class="btn ghost" data-nao>${T("Cancelar")}</button></div>`,
+    clique(e) {
+      if (e.target.closest("[data-sim]")) {
+        const antigas = ja.ids.slice(); fecharFolha(); ja.ids = ids; salvarPl(ja); renderPl(); agendarTela();
+        toast(T("Playlist \"{0}\" atualizada", nome), [T("Desfazer"), () => { ja.ids = antigas; salvarPl(ja); renderPl(); }]);
+      } else if (e.target.closest("[data-outra]")) {
+        let n = 2; while (pls.some((p) => p.nome === `${nome} (${n})`)) n++;
+        fecharFolha(); criar(`${nome} (${n})`);
+      } else if (e.target.closest("[data-nao]")) { fecharFolha(); agendarTela(); }
+    },
   });
 }

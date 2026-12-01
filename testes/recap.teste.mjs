@@ -219,4 +219,52 @@ export default [
       }
     },
   })),
+  {
+    nome: "revisão: com o Recap aberto, as teclas do app não mexem no player nem trocam de aba; espaço pausa",
+    largura: 1280, altura: 800,
+    rodar: async (p) => {
+      await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); RECAP.tempo = 60000; abrirRecap(2026); }, semear.toString());
+      const tecla = (k) => p.avaliar((k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })), k);
+      const vista = await p.avaliar(() => APP.dataset.view);
+      await tecla("3"); await tecla("/");
+      assert.equal(await p.avaliar(() => APP.dataset.view), vista, "a tecla 3 trocou a aba por trás do Recap");
+      assert.notEqual(await p.avaliar(() => document.activeElement.id), "q", "a barra levou o foco para a busca escondida");
+      await tecla("ArrowRight");
+      assert.equal(await p.avaliar(() => RS.i), 1, "a seta avança uma tela só");
+      await tecla(" ");
+      assert.equal(await p.avaliar(() => RS.pausa), true, "espaço pausa");
+      await tecla(" ");
+      assert.equal(await p.avaliar(() => RS.pausa), false, "espaço continua");
+    },
+  },
+  {
+    nome: "revisão: na tela do cartão, tocar à esquerda (no alto) volta",
+    rodar: async (p) => {
+      await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); RECAP.tempo = 60000; abrirRecap(2026); RS.ir(RS.telas.length - 1); }, semear.toString());
+      const alvo = await p.avaliar(() => { const c = document.querySelector("#recap-st .rs-caixa").getBoundingClientRect(); const e = document.elementFromPoint(c.left + c.width * 0.1, c.top + c.height * 0.12); return !!(e && e.closest(".rs-toque-e")); });
+      assert.equal(alvo, true, "o toque à esquerda no alto da tela do cartão não chega à zona de voltar");
+    },
+  },
+  {
+    nome: "revisão: playlist com o mesmo nome feita pela pessoa só muda se ela escolher; dá para criar outra e desfazer",
+    rodar: async (p) => {
+      await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); novaPlaylist("Meu 2026", [faixas.filter(visivel)[0].id]); criarPlaylistDoAno(2026); }, semear.toString());
+      await p.esperar(() => !!document.querySelector("#sheet [data-outra]"), 1500);
+      await p.clicar("#sheet [data-outra]");
+      const r = await p.avaliar(() => pls.filter((x) => x.nome.startsWith("Meu 2026")).map((x) => x.nome + ":" + x.ids.length));
+      assert.deepEqual(r.slice().sort(), ["Meu 2026 (2):" + (await p.avaliar(() => Math.min(50, rankFaixas("s", 2026).length))), "Meu 2026:1"].sort());
+      await p.avaliar(() => criarPlaylistDoAno(2026));
+      await p.esperar(() => !!document.querySelector("#sheet [data-sim]"), 1500);
+      await p.clicar("#sheet [data-sim]");
+      assert.ok(await p.avaliar(() => pls.find((x) => x.nome === "Meu 2026").ids.length > 1), "atualizou");
+      await p.clicar("#toast button");
+      assert.equal(await p.avaliar(() => pls.find((x) => x.nome === "Meu 2026").ids.length), 1, "desfazer devolve as músicas de antes");
+    },
+  },
+  {
+    nome: "revisão: sem dados no ano corrente, o Recap abre no último ano que tem",
+    rodar: async (p) => {
+      assert.equal(await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); return anoRecapPadrao(new Date(2027, 5, 1)); }, semear.toString()), 2026);
+    },
+  },
 ];

@@ -10,6 +10,13 @@ let LANG = (function () {
 })();
 document.documentElement.lang = LANG === "en" ? "en" : "pt-BR";
 const EN = {
+ "Não deu para criar a imagem": "Couldn't create the image",
+ "Criando a imagem…": "Creating the image…",
+ "Já existe \"{0}\"": "\"{0}\" already exists",
+ "Você pode trocar as músicas dela pelas mais ouvidas do ano até agora ou criar outra playlist.": "You can replace its songs with the year's most played so far or create another playlist.",
+ "Atualizar a existente": "Update the existing one",
+ "Criar outra": "Create another",
+ "Desfazer": "Undo",
  "Não deu para guardar a imagem: o espaço do app está cheio": "Couldn't save the image: the app's storage is full",
  "ouvidas": "listened",
  "o ponteiro deu {0}": "the hand went around {0}",
@@ -28,9 +35,6 @@ const EN = {
  "Ainda não tem música deste ano para a playlist": "No music from this year for the playlist yet",
  "Meu {0}": "My {0}",
  "Playlist \"{0}\" criada com {1}": "Playlist \"{0}\" created with {1}",
- "Atualizar \"{0}\"?": "Update \"{0}\"?",
- "A playlist já existe. As músicas dela serão trocadas pelas mais ouvidas do ano até agora.": "This playlist already exists. Its songs will be replaced by the year's most played so far.",
- "Atualizar": "Update",
  "Playlist \"{0}\" atualizada": "Playlist \"{0}\" updated",
  "em música": "in music",
  "Uma música marcou o seu ano…": "One song defined your year…",

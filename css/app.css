@@ -259,9 +259,6 @@ nav button.on{color:var(--accent);font-weight:600}
 .bars .hoje span{color:var(--text);font-weight:700}
 .recap-btn{display:flex;align-items:center;gap:12px;padding:16px;border-radius:var(--radius);text-align:left;color:#fff;background:linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.38)),linear-gradient(140deg,var(--accent),var(--accent2))}
 .recap-btn .sub{color:rgba(255,255,255,.85)}
-.recap{display:flex;flex-direction:column;gap:2px;padding:16px;border-radius:var(--radius);color:#fff;background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),linear-gradient(150deg,var(--g1),var(--g2))}
-.recap .sub{color:rgba(255,255,255,.85)}
-.recap b{font-family:var(--display);font-size:26px;line-height:1.15;text-wrap:balance}
 .track>.thumb{flex:none}
 nav{grid-template-columns:repeat(5,1fr)}
 .recap-btn .t,.recap-btn .sub{display:block}
@@ -287,7 +284,6 @@ textarea.letra-ed{min-height:260px;font:14px/1.6 var(--body)}
 .fav-mini{display:inline-flex;color:var(--accent);margin-right:5px;vertical-align:-1px}
 .mini .ic{width:40px;height:40px}
 #mini-fav.act,#b-fav.act{color:var(--accent)}
-.recap-img{width:100%;max-width:340px;align-self:center;border-radius:var(--radius);box-shadow:0 12px 40px -16px rgba(0,0,0,.5)}
 .sheet .seg button{font-size:13px}
 
 /* Visuais do mostrador, épocas e tela cheia */
@@ -621,8 +617,9 @@ nav button[data-v="temas"]{display:none}
 .rs-tela{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;padding:calc(var(--topo) + 80px) 28px calc(var(--base) + 32px);animation:rs-entra .35s ease both;overflow-y:auto}
 .rs-caixa[data-calmo] .rs-tela{animation:none}
 @keyframes rs-entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.rs-tela :is(button,select,input,a,label,.rs-chips){pointer-events:auto}
-.rs-tela[data-tela="cartao"]{pointer-events:auto;justify-content:flex-start}
+.rs-tela :is(button,select,input,a,label){pointer-events:auto}
+.rs-tela[data-tela="cartao"]{justify-content:flex-start}
+.rs-tela[data-tela="cartao"] :is(.rs-opcoes,.rs-previa){pointer-events:auto}
 .rs-sobre{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0}
 .rs-ano{font-family:var(--display);font-size:clamp(64px,22vw,110px);line-height:1;margin:0}
 .rs-grande{font-family:var(--display);font-size:24px;margin:0}

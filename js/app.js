@@ -4531,6 +4531,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (folha || e.ctrlKey || e.metaKey || e.altKey || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || alvo.isContentEditable) return;
+  if (typeof emRecap === "function" && emRecap()) return; // 1.27: o Recap cuida das próprias teclas (setas e espaço)
   if (emCarro() && (e.key === "/" || (e.key >= "1" && e.key <= "9"))) return; // no modo carro a tela de baixo não muda
   if (e.key >= "1" && e.key <= String(TELAS.length) && e.key.length === 1) ir(TELAS[+e.key - 1][0]);
   else if (e.key === "/") { e.preventDefault(); ir("biblioteca"); $("q").focus(); }
