@@ -33,3 +33,39 @@ function reaplicarModo() {
   if (typeof aplicarVisual === "function") aplicarVisual(); // a Época também mexe no mostrador
   if (typeof aplicarModoVisual === "function") aplicarModoVisual();
 }
+
+/* ===================== Golpe, drop e flash (funções puras, testadas em testes/modos.teste.mjs) ===================== */
+/* Envelope de um efeito: sobe até o golpe em `ataque` ms (ataque de até 17 ms = na hora, num quadro) e volta sozinho,
+   caindo exponencialmente (em `volta` ms fica perto de 5%). Sem golpe, assenta exatamente em 0: a capa fica parada. */
+function criarEnvelope({ ataque, volta }) {
+  let v = 0, alvo = 0;
+  return { passo(golpe, dt) {
+    if (golpe > v && golpe > alvo) alvo = golpe;
+    if (alvo > v) { v = ataque <= 17 ? alvo : Math.min(alvo, v + alvo * dt / ataque); if (v >= alvo) alvo = 0; }
+    else { alvo = 0; v *= Math.exp(-dt / (volta / 3)); if (v < 0.002) v = 0; }
+    return v;
+  } };
+}
+/* Drop: a música passa um tempo bem mais calma que a média (energia abaixo de limiar × média por `calma` ms)
+   e o bumbo volta forte. Depois de um drop, nada por `intervalo` ms. A média é móvel, de uns 4 s. */
+function criarDrop({ calma = 2000, limiar = 0.5, intervalo = 8000 } = {}) {
+  let media = -1, ultT = 0, calmaDesde = -1, armadoAte = -1, ultimo = -Infinity;
+  return { passo(energia, bumbo, agora) {
+    const dt = ultT ? Math.max(0, agora - ultT) : 0; ultT = agora;
+    if (media < 0) media = energia; else media += (energia - media) * (1 - Math.exp(-dt / 4000));
+    if (energia < limiar * media) { if (calmaDesde < 0) calmaDesde = agora; }
+    else if (calmaDesde >= 0) { if (agora - calmaDesde >= calma) armadoAte = agora + 600; calmaDesde = -1; } // a calma acabou: espera o bumbo por um instante
+    const pronto = (calmaDesde >= 0 && agora - calmaDesde >= calma) || agora <= armadoAte;
+    if (pronto && bumbo >= 0.75 && agora - ultimo >= intervalo) { ultimo = agora; armadoAte = -1; calmaDesde = -1; return true; }
+    return false;
+  } };
+}
+/* Segurança de quem é sensível a luz piscando: no máximo `porSegundo` flashes em qualquer janela de 1 s. */
+function criarLimiteFlash(porSegundo = 3) {
+  const vezes = [];
+  return { pode(agora) {
+    while (vezes.length && agora - vezes[0] >= 1000) vezes.shift();
+    if (vezes.length >= porSegundo) return false;
+    vezes.push(agora); return true;
+  } };
+}

@@ -154,4 +154,54 @@ export default [
       assert.ok(r.fim, "desligado, a escuta volta ao fim da cadeia");
     },
   },
+  {
+    nome: "modos: envelope sobe na hora (ataque de 1 quadro), volta sozinho e fica exatamente em 0 sem golpe",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        const seco = criarEnvelope({ ataque: 17, volta: 150 }), primeiro = seco.passo(1, 16);
+        let t = 16, v = primeiro; while (v >= 0.1 && t < 2000) { v = seco.passo(0, 16); t += 16; }
+        const lento = criarEnvelope({ ataque: 80, volta: 600 }), l1 = lento.passo(1, 16); let lmax = l1; for (let i = 0; i < 6; i++) lmax = Math.max(lmax, lento.passo(0, 16));
+        const parado = criarEnvelope({ ataque: 17, volta: 150 }); let soma = 0; for (let i = 0; i < 50; i++) soma += parado.passo(0, 16);
+        const fim = criarEnvelope({ ataque: 17, volta: 150 }); fim.passo(1, 16); let f = 1; for (let i = 0; i < 400; i++) f = fim.passo(0, 16);
+        return { primeiro, tempoQueda: t, l1, lmax, soma, f };
+      });
+      assert.ok(r.primeiro >= 0.95, `ataque seco: ${r.primeiro}`);
+      assert.ok(r.tempoQueda <= 400, `volta de 150 ms cai abaixo de 0,1 em até 400 ms (${r.tempoQueda} ms)`);
+      assert.ok(r.l1 < 0.5 && r.lmax > 0.6, `ataque de 80 ms sobe em alguns quadros (${r.l1.toFixed(2)} → ${r.lmax.toFixed(2)})`);
+      assert.equal(r.soma, 0, "sem golpe, nada");
+      assert.equal(r.f, 0, "assenta exatamente em 0");
+    },
+  },
+  {
+    nome: "modos: drop só depois de uma parte calma e com bumbo forte; não dispara em música constante; respeita o intervalo",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        const rodar = (trechos) => { // trechos: [ms, energia]; no fim de cada trecho um bumbo forte
+          const d = criarDrop({ calma: 2000, limiar: 0.5, intervalo: 8000 }); let t = 0; const res = [];
+          for (const [ms, en, bumbo] of trechos) { let disp = false; for (let i = 0; i < ms; i += 16) { t += 16; if (d.passo(en, 0, t)) disp = true; } t += 16; if (d.passo(en, bumbo, t)) disp = true; res.push(disp); }
+          return res;
+        };
+        return {
+          constante: rodar([[6000, 1, 1]]),
+          drop: rodar([[4000, 1, 0], [2500, 0.3, 0], [16, 1, 1]]),
+          dropFraco: rodar([[4000, 1, 0], [2500, 0.3, 0], [16, 1, 0.4]]),
+          calmaCurta: rodar([[4000, 1, 0], [1000, 0.3, 0], [16, 1, 1]]),
+          dois: rodar([[4000, 1, 0], [2500, 0.3, 0], [16, 1, 1], [500, 1, 0], [2500, 0.3, 0], [16, 1, 1]]),
+        };
+      });
+      assert.deepEqual(r.constante, [false], "música constante não tem drop");
+      assert.deepEqual(r.drop, [false, false, true], "calma de 2,5 s e o bumbo volta forte: drop");
+      assert.deepEqual(r.dropFraco, [false, false, false], "bumbo fraco depois da calma não conta");
+      assert.deepEqual(r.calmaCurta, [false, false, false], "calma de 1 s é curta demais");
+      assert.deepEqual(r.dois, [false, false, true, false, false, false], "outro drop 3 s depois é ignorado (intervalo de 8 s)");
+    },
+  },
+  {
+    nome: "modos: no máximo 3 flashes por segundo",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => { const l = criarLimiteFlash(3); let a = 0; for (let i = 0; i < 10; i++) if (l.pode(i * 100)) a++; let b = 0; for (let i = 0; i < 10; i++) if (l.pode(1000 + i * 400)) b++; return [a, b]; });
+      assert.ok(r[0] <= 3, `10 pedidos em 1 s: ${r[0]} flashes`);
+      assert.ok(r[1] >= 8, `pedidos espaçados de 400 ms passam: ${r[1]}`);
+    },
+  },
 ];
