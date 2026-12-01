@@ -194,4 +194,29 @@ export default [
       assert.equal(await p.avaliar(() => JSON.stringify(gerarBackup()).includes("recapFundo")), false, "a imagem do Recap não entra no backup");
     },
   },
+  ...[[320, 640, false], [360, 780, true], [1280, 800, true]].map(([w, h, apoio]) => ({
+    nome: `sequência e cartão cabem em ${w}px${apoio ? " (com o teste do apoio)" : ""}, com nome longo (prints)`,
+    largura: w, altura: h,
+    antes: apoio ? { "compasso.apoioTeste": "1", "compasso.perfil": { nome: "Joandson" } } : { "compasso.perfil": { nome: "Joandson" } },
+    rodar: async (p) => {
+      await p.avaliar((sem) => {
+        eval("(" + sem + ")")({ 2026: 40 });
+        const x = faixas.filter(visivel)[0]; x.t = "Uma música com um nome comprido demais para caber numa linha só do Recap"; x.a = "Artista com Nome Bem Comprido e Mais Um Sobrenome";
+        RECAP.tempo = 600000; abrirRecap(2026);
+      }, semear.toString());
+      for (let i = 0; i < (await p.avaliar(() => RS.telas.length)); i++) {
+        const id = await p.avaliar((i) => { RS.ir(i); return RS.telas[i].id; }, i);
+        if (id === "cartao") await p.esperar(() => !!(document.querySelector('#recap-st [data-tela="cartao"] .rs-previa') || {}).src, 4000);
+        await new Promise((r) => setTimeout(r, id === "cartao" ? 300 : 120));
+        const sai = await p.avaliar(() => {
+          const caixa = document.querySelector("#recap-st .rs-caixa").getBoundingClientRect(), fora = [];
+          document.querySelectorAll("#recap-st .rs-tela:not([hidden]) *").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && (r.left < caixa.left - 1 || r.right > caixa.right + 1)) fora.push((e.className || e.tagName) + ""); });
+          return { fora: fora.slice(0, 3), rola: document.documentElement.scrollWidth - innerWidth };
+        });
+        assert.deepEqual(sai.fora, [], `tela ${id} sai da caixa em ${w}px`);
+        assert.ok(sai.rola <= 0, "a página rola de lado");
+        await p.print(`recap-${w}${apoio ? "-apoio" : ""}-${i + 1}-${id}`);
+      }
+    },
+  })),
 ];

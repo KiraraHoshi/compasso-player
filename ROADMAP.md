@@ -73,8 +73,7 @@ Tiradas de uma revisão detalhada do "Reprodutor de Música Offline" (50 mi+ dow
 - ✅ **1.26.4 Celular deitado:** barra lateral sem o recuo do entalhe em dobro.
 - ✅ **1.26.3 Aviso de fim da fila; cores da capa nos estilos da Aura (opção própria, desligada de fábrica).**
 - **Ideia:** no Relógio, o ponteiro reagir mais às batidas de bateria (caixa, pratos), não só ao bumbo. Medir no celular.
-- **A fazer:** redesenhar o card do Recap em imagem (mais bonito, sem destacar "offline e sem conta", com o nome Orolon no lugar de "Compasso").
-- **Ideia:** no pacote Apoiador, temas exclusivos para o card do Recap.
+- ✅ **1.27 Recap novo:** sequência no estilo stories, cartão final e playlist do ano. Os estilos de apoio do cartão (Capa viva, Relógio, foto de fundo e cores da música, da foto ou harmonizadas) já estão prontos e escondidos; aparecem quando a cobrança do apoio existir. Desenho em `docs/superpowers/specs/2026-12-01-orolon-recap-design.md`.
 - **Ideia (a desenhar com calma):** no pacote Apoiador, escolher um vídeo do aparelho que acelera e desacelera conforme a batida, como uma edit. Cuidar do custo no celular.
 - ✅ **1.26.8 Visual Noite Orologia:** o visual do Caixinhas 2.0 (vidro, brilho, barra flutuante), Início com três atalhos e "Mais", 14 temas com miniaturas, cores da capa no app inteiro, Galáxia, Túnel e Osciloscópio, Phonk e Relógio revistos, Recap novo, modo leve automático e a pasta "Orolon Player" do backup.
 - **Agora:** teste fechado na Google Play (no ar desde a 1.26.4; a 1.26.7 é a versão mais nova enviada). Faltam 12 testadores inscritos por 14 dias seguidos antes de pedir a produção.

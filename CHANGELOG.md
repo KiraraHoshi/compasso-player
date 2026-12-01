@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.27.0
+- **Recap novo, no estilo stories:** o seu ano em telas que passam sozinhas (música do ano, artista do ano, quanto você ouviu, mês e dia mais musicais e o top 5). Toque à direita para avançar, à esquerda para voltar, segure para pausar.
+- **Cartão para compartilhar** no fim, com a capa da música do ano, e o botão **"Criar playlist do ano"** com as suas mais ouvidas.
+- Em janeiro o Recap ainda mostra o ano que passou; quem tem mais de um ano de músicas escolhe o ano.
+- Tudo é calculado e desenhado no aparelho; a imagem só sai dele se você compartilhar.
+
 ## 1.26.11
 - Na galeria de temas, os temas que vêm com o app dizem se são **escuros ou claros**, em vez de "Grátis": tudo no Orolon é grátis.
 - Limpeza: saíram traduções de textos que o app não usa mais.
