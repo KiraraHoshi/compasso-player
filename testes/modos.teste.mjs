@@ -1,8 +1,30 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 // 1.28: Modos Edit, Lote 1 (Slowed + Reverb, Nightcore, Phonk Edit e drop). Só valem com o apoio ligado.
 
 const APOIO = { "compasso.apoioTeste": "1" };
+const CALMO = `{ const o = window.matchMedia.bind(window); window.matchMedia = (q) => (/reduced-motion/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : o(q)); }`;
+
+/* Toca com o modo ligado e golpes falsos na escuta (o mesmo truque dos testes do Relógio); devolve os valores que a camada do modo escreveu.
+   golpe(i) diz o golpe de cada quadro; ajustar(cfg) roda antes de tocar. */
+const tocarModo = async (p, modo, golpe, ajustar = "") => p.avaliar(async (modo, golpeSrc, ajustarSrc) => {
+  const quadros = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+  const golpeDe = eval("(" + golpeSrc + ")");
+  cfg.leve = false; cfg.reage = true; if (ajustarSrc) eval("(" + ajustarSrc + ")")();
+  escolherModo(modo); tocar(); await quadros(3);
+  const o = ouvirBatidas; let i = 0; ouvirBatidas = (a) => { o(a); return golpeDe(i++); };
+  const fl = document.getElementById("fx-flash"), vin = document.getElementById("fx-modo");
+  const ler = () => ({ z: DIAL.style.getPropertyValue("--me-z"), x: DIAL.style.getPropertyValue("--me-x"), cr: DIAL.style.getPropertyValue("--me-cr"), fl: fl ? fl.style.opacity : "?", vin: vin ? vin.style.opacity : "?" });
+  const vistos = { z: new Set(), x: new Set(), cr: new Set(), fl: new Set(), vin: new Set() };
+  for (let k = 0; k < 40; k++) { await quadros(1); const v = ler(); for (const c in vistos) vistos[c].add(v[c]); }
+  ouvirBatidas = () => { o(performance.now()); return { bumbo: 0, caixa: 0, prato: 0 }; };
+  await new Promise((ok) => setTimeout(ok, 1500)); await quadros(2);
+  const depois = ler();
+  ouvirBatidas = o; pausar();
+  return { vistos: Object.fromEntries(Object.entries(vistos).map(([c, s]) => [c, [...s]])), depois, visual: APP.dataset.visual, modo: APP.dataset.modo || "" };
+}, modo, golpe.toString(), ajustar ? ajustar.toString() : "");
+const BUMBO_E_CAIXA = (i) => ({ bumbo: i % 6 === 0 ? 1 : 0, caixa: i % 6 === 3 ? 1 : 0, prato: i % 2 ? 0.6 : 0 });
 
 export default [
   {
@@ -202,6 +224,107 @@ export default [
       const r = await p.avaliar(() => { const l = criarLimiteFlash(3); let a = 0; for (let i = 0; i < 10; i++) if (l.pode(i * 100)) a++; let b = 0; for (let i = 0; i < 10; i++) if (l.pode(1000 + i * 400)) b++; return [a, b]; });
       assert.ok(r[0] <= 3, `10 pedidos em 1 s: ${r[0]} flashes`);
       assert.ok(r[1] >= 8, `pedidos espaçados de 400 ms passam: ${r[1]}`);
+    },
+  },
+  {
+    nome: "modos na tela: o modo assume o mostrador; desligar devolve o mostrador e o estilo da Aura da pessoa",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        cfg.auraEst = "phonk"; escolherVisual("aura");
+        const antes = [APP.dataset.visual, APP.dataset.estilo];
+        escolherModo("phonk"); const ligado = [APP.dataset.visual, APP.dataset.modo, APP.dataset.estilo || ""];
+        escolherModo(""); const desligado = [APP.dataset.visual, APP.dataset.modo || "", APP.dataset.estilo];
+        return { antes, ligado, desligado, cfgVisual: cfg.visual };
+      });
+      assert.deepEqual(r.antes, ["aura", "phonk"]);
+      assert.deepEqual(r.ligado, ["modo", "phonk", ""], "com modo: o mostrador é o do modo e o Phonk grátis da Aura sai de cena");
+      assert.deepEqual(r.desligado, ["aura", "", "phonk"]);
+      assert.equal(r.cfgVisual, "aura", "a escolha da pessoa não muda");
+    },
+  },
+  {
+    nome: "modos na tela: o Phonk Edit dá zoom, tremida, separação de cores, flash e vinheta nos golpes, e tudo assenta sem golpe",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await tocarModo(p, "phonk", BUMBO_E_CAIXA);
+      assert.equal(r.visual, "modo");
+      assert.ok(r.vistos.z.filter(Boolean).length >= 3, `zoom variou: ${r.vistos.z.join(" ")}`);
+      assert.ok(r.vistos.x.filter(Boolean).length >= 2, `tremida: ${r.vistos.x.join(" ")}`);
+      assert.ok(r.vistos.cr.filter(Boolean).length >= 1, `separação de cores na caixa: ${r.vistos.cr.join(" ")}`);
+      assert.ok(r.vistos.fl.filter((v) => v && +v > 0).length >= 1, `flash: ${r.vistos.fl.join(" ")}`);
+      assert.ok(Math.max(...r.vistos.fl.map((v) => +v || 0)) <= 0.5, "flash nunca passa de 0,5");
+      assert.equal(r.depois.z, "", "sem golpe, a capa volta ao lugar");
+      assert.equal(r.depois.x, "");
+      assert.equal(r.depois.cr, "");
+      assert.ok(!(+r.depois.fl > 0), "sem golpe, sem flash");
+    },
+  },
+  {
+    nome: "modos na tela: com \"reduzir movimento\" nada do modo se mexe nem pisca, mesmo com golpes",
+    antes: APOIO, hash: "tocando", script: CALMO,
+    rodar: async (p) => {
+      assert.equal(await p.avaliar(() => calmo), true);
+      const r = await tocarModo(p, "phonk", BUMBO_E_CAIXA);
+      assert.deepEqual(r.vistos.z, [""]); assert.deepEqual(r.vistos.x, [""]); assert.deepEqual(r.vistos.cr, [""]);
+      assert.ok(r.vistos.fl.every((v) => !(+v > 0)), "sem flash");
+      assert.equal(r.visual, "modo", "o modo continua ligado (o som dele vale)");
+    },
+  },
+  {
+    nome: "modos na tela: no modo leve só zoom e flash mínimo (sem separação de cores nem vinheta); sem \"reagir à batida\" a capa não reage; com a letra aberta nada é escrito",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const leve = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { cfg.leve = true; });
+      assert.deepEqual(leve.vistos.cr, [""], "leve: sem separação de cores");
+      assert.ok(leve.vistos.vin.every((v) => !(+v > 0)), "leve: sem vinheta");
+      assert.ok(Math.max(...leve.vistos.fl.map((v) => +v || 0)) <= 0.2, "leve: flash mínimo");
+      const semReage = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { cfg.reage = false; });
+      assert.deepEqual(semReage.vistos.z, [""], "sem reagir à batida, sem zoom");
+      const letra = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { APP.dataset.letra = "1"; });
+      assert.deepEqual(letra.vistos.z, [""], "com a letra aberta, o modo não escreve nada");
+    },
+  },
+  {
+    nome: "modos na tela: o Slowed pulsa macio (sem flash nem tremida) e o Nightcore pisca na caixa e no prato",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const slowed = await tocarModo(p, "slowed", BUMBO_E_CAIXA);
+      assert.ok(slowed.vistos.z.filter(Boolean).length >= 3, "o Slowed pulsa");
+      assert.deepEqual(slowed.vistos.x, [""], "o Slowed não treme");
+      assert.ok(slowed.vistos.fl.every((v) => !(+v > 0)), "o Slowed não pisca");
+      const night = await tocarModo(p, "nightcore", BUMBO_E_CAIXA);
+      assert.ok(night.vistos.fl.filter((v) => +v > 0).length >= 1, "o Nightcore pisca");
+    },
+  },
+  {
+    nome: "modos: ao reabrir o app com o modo ligado, a tela e a velocidade já vêm do modo",
+    antes: { ...APOIO, "compasso.cfg": { modoEdit: "slowed", visual: "aura" } }, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => { const v = [APP.dataset.visual, APP.dataset.modo]; prepararAudio(); return [...v, els[0].playbackRate, els[0].preservesPitch]; });
+      assert.deepEqual(r, ["modo", "slowed", 0.8, false]);
+    },
+  },
+  {
+    nome: "modos: desligar o apoio (7 toques) com um modo ligado volta a tela e o som ao normal na hora",
+    antes: { ...APOIO, "compasso.cfg": { modoEdit: "nightcore", visual: "vinil" } },
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        prepararAudio(); const antes = [APP.dataset.visual, els[0].playbackRate];
+        ir("temas"); abrirPorta("sobre"); await new Promise((ok) => setTimeout(ok, 300));
+        for (let i = 0; i < 7; i++) document.querySelector("[data-versao]").click();
+        return { antes, depois: [APP.dataset.visual, els[0].playbackRate, els[0].preservesPitch, cfg.modoEdit] };
+      });
+      assert.deepEqual(r.antes, ["modo", 1.25]);
+      assert.deepEqual(r.depois, ["vinil", 1, true, "nightcore"], "sem apoio o modo guardado não vale (e continua guardado)");
+    },
+  },
+  {
+    nome: "modos: um laço só (js/modos.js não pede quadro nem cria relógio)",
+    node: true,
+    rodar: async () => {
+      const src = readFileSync(new URL("../js/modos.js", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      assert.doesNotMatch(src, /requestAnimationFrame|setInterval|setTimeout/);
     },
   },
 ];

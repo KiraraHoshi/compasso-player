@@ -1474,6 +1474,7 @@ function quadro(ts) {
     if (svgOk) pintarTranco(E.zoom && ativo ? escuta.O.bumbo.env * k : 0, E.vinheta); // Phonk: o golpe pega a tela toda, não só a capa
     if (E.grao && playing && FX_AURA && agE - ultGrao > 90) { ultGrao = agE; FX_AURA.style.transform = `translate3d(${(Math.random() * 96) | 0}px,${(Math.random() * 96) | 0}px,0)`; } // o chuvisco muda de lugar ~11 vezes por segundo (só desloca a camada, sem repintar)
   }
+  if (naTela && APP.dataset.visual === "modo" && typeof passoModo === "function") passoModo(performance.now(), fqQ, ativo); // 1.28: modo Edit (js/modos.js)
   if (naTela && playing) medirQuadro();
   if (!leve || (quadros++ & 1)) desenharViz();
   requestAnimationFrame(quadro);
@@ -3674,13 +3675,14 @@ function montarEra() {
 function ajustarRuido() { if (ruido && ctx) ruido.g.gain.setTargetAtTime(playing && cfg.eraRuido ? ruido.nivel : 0, ctx.currentTime, 0.12); }
 function aplicarVisual() {
   const a = $("app");
-  a.dataset.visual = VISUAIS[cfg.visual] ? cfg.visual : "relogio";
-  capaQuad = cfg.formaCapa !== "redonda" && ["aura", "espectro", "anel"].includes(a.dataset.visual); // no Relógio a capa é sempre redonda: ponteiro não combina com capa quadrada
+  a.dataset.visual = receitaModoSegura() ? "modo" : VISUAIS[cfg.visual] ? cfg.visual : "relogio"; // 1.28: o modo Edit assume a tela (cfg.visual continua o da pessoa)
+  capaQuad = a.dataset.visual === "modo" || (cfg.formaCapa !== "redonda" && ["aura", "espectro", "anel"].includes(a.dataset.visual)); // no Relógio a capa é sempre redonda: ponteiro não combina com capa quadrada
   a.dataset.capa = capaQuad ? "quadrada" : "";
   { const e = estiloAura(); a.dataset.estilo = e === ESTILOS_AURA.padrao ? "" : cfg.auraEst; if (e.grao) prepararGrao(); else if (FX_AURA) FX_AURA.style.transform = ""; atualizarCorViz(); } // a escolha "seguir a capa" é outra nos estilos com cores próprias
   zerarPicosRelogio(); acordarViz();
   ajustarDial(); // o LED do celular estica o mostrador: ao sair dele pelo pincel, volta ao quadrado na hora
   a.dataset.era = cfg.era && cfg.era !== "off" && !receitaModoSegura() ? cfg.era : "";
+  if (typeof aplicarModoVisual === "function") aplicarModoVisual(); // 1.28: selo, cores e camadas do modo Edit
   pintarCena();
 }
 function pintarCena() {
@@ -3736,6 +3738,7 @@ let auraNiv = new Float32Array(64), auraLimpa = true;
 /* Aura: um anel suave em volta da capa (Relógio e Vinil) que respira com a música, sem exagero */
 const temAura = (v) => v === "aura" && APP.dataset.letra !== "1";
 function desenharViz() {
+  if (APP.dataset.visual === "modo") { if (!auraLimpa) { const cv = $("viz"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); auraLimpa = true; } return; } // 1.28: no modo Edit só a capa aparece
   const v = cfg.visual, aura = temAura(v);
   if ((!VIZ_TELA.has(v) && !aura) || $("app").dataset.view !== "tocando") {
     if (!aura && !auraLimpa && (v === "relogio" || v === "vinil")) { const cv = $("viz"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); auraLimpa = true; }

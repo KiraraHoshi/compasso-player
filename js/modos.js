@@ -30,8 +30,7 @@ function escolherModo(k) {
 function reaplicarModo() {
   if (typeof aplicarVel === "function") aplicarVel();
   if (typeof trocarEfeitos === "function" && typeof ctx !== "undefined" && ctx) { trocarEfeitos(); montarEra(); }
-  if (typeof aplicarVisual === "function") aplicarVisual(); // a Época também mexe no mostrador
-  if (typeof aplicarModoVisual === "function") aplicarModoVisual();
+  if (typeof aplicarVisual === "function") aplicarVisual(); // o mostrador do modo, a Época e as camadas do modo (aplicarModoVisual)
 }
 
 /* ===================== Golpe, drop e flash (funções puras, testadas em testes/modos.teste.mjs) ===================== */
@@ -69,3 +68,54 @@ function criarLimiteFlash(porSegundo = 3) {
     vezes.push(agora); return true;
   } };
 }
+
+/* ===================== Tela (Tocando agora) ===================== */
+/* Uma vez por quadro, de dentro do quadro() do app (nada de laço próprio). `ativo` já diz: tocando, "reagir à batida" ligado,
+   sem "reduzir movimento" e na tela. Sem golpe tudo assenta em zero e as variáveis somem; cada uma só é escrita quando muda. */
+const MV = { env: null, cro: null, fla: null, drop: null, lim: null, lado: 1, dropRest: 0, ult: { z: "", x: "", cr: "", fl: "", vin: "" } };
+function zerarModoVisual() {
+  const m = receitaModo();
+  MV.env = m ? criarEnvelope(m.golpe) : null; MV.cro = criarEnvelope({ ataque: 17, volta: 220 }); MV.fla = criarEnvelope({ ataque: 17, volta: 120 });
+  MV.drop = criarDrop(); MV.lim = criarLimiteFlash(3); MV.dropRest = 0;
+  escreverModo("", "", "", "", "");
+}
+function escreverModo(z, x, cr, fl, vin) {
+  const u = MV.ult, fla = document.getElementById("fx-flash"), cam = document.getElementById("fx-modo");
+  if (z !== u.z) { u.z = z; if (z) DIAL.style.setProperty("--me-z", z); else DIAL.style.removeProperty("--me-z"); }
+  if (x !== u.x) { u.x = x; if (x) DIAL.style.setProperty("--me-x", x); else DIAL.style.removeProperty("--me-x"); }
+  if (cr !== u.cr) { u.cr = cr; if (cr) { DIAL.style.setProperty("--me-cr", cr); DIAL.dataset.cr = "1"; } else { DIAL.style.removeProperty("--me-cr"); delete DIAL.dataset.cr; } }
+  if (fl !== u.fl && fla) { u.fl = fl; fla.style.opacity = fl; }
+  if (vin !== u.vin && cam) { u.vin = vin; cam.style.opacity = vin; }
+}
+function aplicarModoVisual() {
+  const k = modoAtual();
+  if (k) APP.dataset.modo = k; else delete APP.dataset.modo;
+  const m = receitaModo();
+  if (m && m.satura !== 1) DIAL.style.setProperty("--me-sat", String(m.satura)); else DIAL.style.removeProperty("--me-sat");
+  if (m && m.grao && typeof prepararGrao === "function") prepararGrao();
+  zerarModoVisual();
+}
+function passoModo(agora, fq, ativo) {
+  const m = receitaModo();
+  if (!m || !MV.env) return;
+  if (APP.dataset.letra === "1") return; // a letra aberta vence: o modo não escreve nada (o som segue)
+  const dt = fq * 16.667, leve = !!cfg.leve, k = ativo ? Math.max(0, Math.min(1.5, (+cfg.batF || 0.7) / 0.7)) : 0; // "força da batida" escala os golpes (0,7 = a receita)
+  const b = ativo ? golpesQ.bumbo : 0, c = ativo ? golpesQ.caixa : 0, pr = ativo ? golpesQ.prato : 0;
+  let golpe = b * k, clarao = 0;
+  if (ativo && MV.drop.passo(graveEnv, b, agora)) MV.dropRest = 2; // drop: as próximas 2 batidas (esta inclusive) saem dobradas, com clarão
+  if (b && MV.dropRest > 0) { MV.dropRest--; golpe *= 2; clarao = 0.5; }
+  if (b) MV.lado = Math.random() < 0.5 ? -1 : 1;
+  const e = MV.env.passo(Math.min(2, golpe), dt);
+  const respira = ativo && m.respira ? m.respira * Math.max(0, Math.min(1, graveEnv)) : 0;
+  const z = e * m.golpe.zoom + respira, x = m.tremida ? e * m.tremida * MV.lado : 0;
+  const cr = leve || !m.croma ? 0 : MV.cro.passo(c * k * m.croma, dt);
+  let pedido = Math.max(clarao, m.flashBumbo && b >= 0.75 ? m.flashBumbo * k : 0, m.flashCaixa && (c || pr >= 0.5) ? m.flashCaixa * k : 0);
+  if (pedido && !MV.lim.pode(agora)) pedido = 0; // no máximo 3 flashes por segundo
+  const fl = Math.min(leve ? 0.2 : 0.5, MV.fla.passo(Math.min(0.5, pedido), dt));
+  const vin = leve || !m.vinheta ? 0 : m.vinheta * (m.tremida ? 0.6 + 0.4 * Math.min(1, e) : 1); // no Phonk a vinheta fecha no golpe
+  escreverModo(z > 0.0015 ? (Math.round(z * 1000) / 1000).toFixed(3) : "", Math.round(x) ? String(Math.round(x)) : "", cr > 0.03 ? cr.toFixed(2) : "",
+    fl > 0.02 ? fl.toFixed(2) : "", vin > 0.02 ? vin.toFixed(2) : "");
+}
+
+/* O app (js/app.js) já montou a tela antes deste arquivo carregar: com um modo guardado, aplica agora. */
+if (modoAtual()) reaplicarModo();
