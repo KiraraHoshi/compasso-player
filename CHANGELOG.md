@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 1.27.2
+- Ajustes internos de segurança.
+
 ## 1.27.1
 - **No computador, a barra lateral virou um painel de vidro** solto das bordas, com cantos arredondados, como a barra do player embaixo.
 - **Relógio mais vivo:** na caixa o ponteiro fino dá um tranco bem visível e no prato ele treme, voltando sempre ao lugar.

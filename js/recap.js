@@ -42,10 +42,22 @@ document.addEventListener("click", (e) => {
   ultToqueVersao = agora;
   if (++toquesVersao < 7) return;
   toquesVersao = 0;
-  const liga = !apoioAtivo();
-  try { if (liga) localStorage.setItem(CHAVE_APOIO_TESTE, "1"); else localStorage.removeItem(CHAVE_APOIO_TESTE); } catch (err) { /* sem armazenamento */ }
-  toast(liga ? T("Modo de teste do apoio ligado") : T("Modo de teste do apoio desligado"));
+  if (apoioAtivo()) { try { localStorage.removeItem(CHAVE_APOIO_TESTE); } catch (err) { /* sem armazenamento */ } toast(T("Modo de teste do apoio desligado")); return; }
+  perguntar(T("Modo de teste"), T("Frase"), "", T("Ligar"), async (frase) => {
+    if (!(await confereFrase(frase))) { toast(T("Frase incorreta")); return; }
+    try { localStorage.setItem(CHAVE_APOIO_TESTE, "1"); } catch (err) { /* sem armazenamento */ }
+    toast(T("Modo de teste do apoio ligado"));
+  });
 });
+/* 1.27.2: o código é público, então os 7 toques sozinhos não ligam: pedem uma frase que só o autor sabe.
+   Aqui fica só a impressão SHA-256 da frase (em minúsculas, sem espaços nas pontas), nunca a frase. */
+const APOIO = { hash: "e13e866bc665a54a6dde3ac9b1c01e4c99faf370303d210b1646d810a0d99fa4" };
+async function confereFrase(frase) {
+  try {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(frase).trim().toLowerCase()));
+    return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("") === APOIO.hash;
+  } catch (e) { return false; } // sem crypto.subtle (página fora de https): não liga
+}
 
 /* ===================== Sequência (stories) ===================== */
 /* Telas que passam sozinhas (RECAP.tempo cada), barrinhas no topo, toque à direita avança e à esquerda volta, segurar pausa.

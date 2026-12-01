@@ -41,17 +41,25 @@ export default [
     },
   },
   {
-    nome: "opção secreta: 7 toques na versão ligam o teste do apoio, mais 7 desligam; fica fora do backup",
+    nome: "opção secreta: 7 toques na versão pedem a frase; só a frase certa liga o teste do apoio; mais 7 desligam; fica fora do backup",
     rodar: async (p) => {
-      await p.avaliar(() => { ir("temas"); abrirPorta("sobre"); });
+      // 1.27.2: o código é público, então os 7 toques sozinhos não bastam. O app guarda só a impressão SHA-256 da frase;
+      // aqui o teste troca a impressão pela de uma frase de mentira (a frase de verdade nunca entra no repositório).
+      await p.avaliar(async () => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("frase de teste")); APOIO.hash = [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); ir("temas"); abrirPorta("sobre"); });
       await p.esperar(() => !!document.querySelector("[data-versao]"), 2000);
       const toques = (n) => p.avaliar((n) => { for (let i = 0; i < n; i++) document.querySelector("[data-versao]").click(); return apoioAtivo(); }, n);
+      const responder = async (frase) => { await p.esperar(() => !!document.getElementById("pg"), 2000); await p.avaliar((f) => { document.getElementById("pg").value = f; document.querySelector("#sheet-b form").requestSubmit(); }, frase); await new Promise((r) => setTimeout(r, 300)); return p.avaliar(() => apoioAtivo()); };
       assert.equal(await toques(6), false, "6 toques não ligam");
+      assert.equal(await p.avaliar(() => !!document.getElementById("pg")), false, "6 toques nem pedem a frase");
       await new Promise((r) => setTimeout(r, 1700)); // uma pausa de mais de 1,5 s recomeça a contagem
-      assert.equal(await toques(7), true, "7 toques ligam");
+      assert.equal(await toques(7), false, "7 toques sozinhos não ligam mais");
+      assert.equal(await responder("outra coisa"), false, "frase errada não liga");
+      await toques(7);
+      assert.equal(await responder("  Frase De Teste "), true, "a frase certa liga (sem diferença de maiúsculas nem espaços nas pontas)");
       assert.match(await p.avaliar(() => document.getElementById("toast").textContent), /teste do apoio/i);
       assert.equal(await p.avaliar(() => JSON.stringify(gerarBackup()).includes("apoioTeste")), false);
-      assert.equal(await toques(7), false, "mais 7 desligam");
+      assert.equal(await toques(7), false, "mais 7 desligam, sem pedir a frase");
+      assert.equal(await p.avaliar(() => !!document.getElementById("pg")), false);
     },
   },
   {

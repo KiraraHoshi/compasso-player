@@ -1,6 +1,6 @@
 /* Orolon: modo offline. Guarda os arquivos do app no aparelho e abre mesmo sem internet.
    Estratégia: entrega da cópia guardada na hora e atualiza a cópia em segundo plano. */
-const CACHE = "compasso-v1.27.1";
+const CACHE = "compasso-v1.27.2";
 const ARQUIVOS = ["./", "index.html", "css/app.css", "css/fontes/cinzel.woff2", "css/fontes/figtree.woff2", "js/i18n.js", "js/tags.js", "js/app.js", "js/recap.js", "manifest.json",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 

@@ -47,7 +47,7 @@ const EN = {
  "Tela anterior": "Previous screen",
  "Próxima tela": "Next screen",
  "Seu cartão de {0}": "Your {0} card",
- "Modo de teste do apoio ligado": "Supporter test mode on",
+ "Modo de teste do apoio ligado": "Supporter test mode on", "Modo de teste": "Test mode", "Frase": "Phrase", "Frase incorreta": "Wrong phrase",
  "Modo de teste do apoio desligado": "Supporter test mode off",
  "Escuro": "Dark",
  "Claro": "Light",
