@@ -2060,7 +2060,7 @@ function renderTemas() {
       ${temBackupAutomatico() ? `<p class="t">${T("Backup automático")}</p>` + (cfg.bkpPasta
         ? `<p class="note">${cfg.bkpPendente ? T("A pasta \"{0}\" já tem backups. Escolha se quer restaurar um deles; até lá nada é gravado nela.", esc(cfg.bkpPasta.nome)) : T("Uma cópia por dia na pasta \"{0}\", guardando as 5 mais novas deste aparelho.", esc(cfg.bkpPasta.nome))}${cfg.bkpFalha ? " " + T("A última tentativa falhou: confira se a pasta ainda existe.") : ""}</p><div class="btns"><button class="btn ghost sm" data-bkp-pasta>${T("Trocar pasta")}</button><button class="btn ghost sm" data-bkp-dapasta>${T("Restaurar da pasta")}</button><button class="btn ghost sm" data-bkp-desligar>${T("Desligar")}</button></div>`
         : `<p class="note">${T("Escolha uma pasta e o Orolon guarda uma cópia nela todo dia, sem conta e sem internet. No celular novo, escolha a mesma pasta e restaure.")} ${T("Dentro do lugar escolhido o app cria a pasta \"Orolon Player\" e grava nela.")}</p><div class="btns"><button class="btn ghost sm" data-bkp-pasta>${T("Escolher a pasta do backup")}</button></div>`) : ""}</div>
-    <div class="card stack"><h2>${T("Sobre")}</h2><p class="note">${NATIVO ? T("Orolon Player {0}. Sem anúncios, sem conta e sem coleta de dados: tudo o que você guarda fica neste aparelho.", VERSAO) : T("Orolon Player {0}. Código aberto, sem anúncios e sem conta. Se o app te ajuda, apoiar o projeto mantém ele assim.", VERSAO)}</p>
+    <div class="card stack"><h2>${T("Sobre")}</h2><p class="note" data-versao>${NATIVO ? T("Orolon Player {0}. Sem anúncios, sem conta e sem coleta de dados: tudo o que você guarda fica neste aparelho.", VERSAO) : T("Orolon Player {0}. Código aberto, sem anúncios e sem conta. Se o app te ajuda, apoiar o projeto mantém ele assim.", VERSAO)}</p>
       ${NATIVO ? "" : `<div class="btns"><a class="btn sm" href="https://github.com/sponsors/KiraraHoshi" target="_blank" rel="noopener">${ico("heartOn", 18)}${T("Apoiar o projeto")}</a><a class="btn ghost sm" href="https://github.com/KiraraHoshi/compasso-player" target="_blank" rel="noopener">${T("Código no GitHub")}</a></div>`}
       <div class="btns">${instalado() ? "" : `<button class="btn ghost sm" data-instalar>${T("Instalar como app")}</button>`}<button class="btn ghost sm" data-boasvindas>${T("Ver as boas-vindas")}</button><a class="btn ghost sm" href="${linkPrivacidade()}" target="_blank" rel="noopener">${T("Política de privacidade")}</a></div>
       ${notaAtualizacao(NATIVO, DA_LOJA)}</div>`,
@@ -3176,16 +3176,7 @@ function abrirRecap() {
 
 
 /* ===================== Recap como imagem ===================== */
-function dadosRecap() {
-  const ano = new Date().getFullYear(), pre = ano + "-";
-  const diasAno = Object.entries(stats.dias).filter(([d]) => d.startsWith(pre));
-  const totalAno = diasAno.reduce((s, [, v]) => s + v, 0);
-  const meses = {}; diasAno.forEach(([d, v]) => { const m = +d.slice(5, 7); meses[m] = (meses[m] || 0) + v; });
-  const mesTop = Object.entries(meses).sort((a, b) => b[1] - a[1])[0];
-  const diaTop = diasAno.slice().sort((a, b) => b[1] - a[1])[0];
-  const nomeMes = (m) => new Date(ano, m - 1, 1).toLocaleDateString(LOCALE(), { month: "long" });
-  return { ano, diasAno, totalAno, mesTop, diaTop, nomeMes, fx: rankFaixas("s", ano), art: rankArtistas(ano) };
-}
+/* dadosRecap (com o ano) foi para js/recap.js na 1.27 */
 function desenharRecap() {
   const R = dadosRecap(), W = 1080, H = 1920, cv = document.createElement("canvas");
   cv.width = W; cv.height = H;

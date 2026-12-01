@@ -10,6 +10,8 @@ let LANG = (function () {
 })();
 document.documentElement.lang = LANG === "en" ? "en" : "pt-BR";
 const EN = {
+ "Modo de teste do apoio ligado": "Supporter test mode on",
+ "Modo de teste do apoio desligado": "Supporter test mode off",
  "Escuro": "Dark",
  "Claro": "Light",
  "Estilo da Aura": "Aura style",

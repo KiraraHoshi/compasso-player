@@ -37,7 +37,7 @@ export default [
     node: true,
     rodar: async () => {
       const EN = carregarEN();
-      const faltam = [...textosDoApp(ler("js/app.js"))].filter((s) => EN[s] === undefined);
+      const faltam = [...textosDoApp(ler("js/app.js") + "\n" + ler("js/recap.js"))].filter((s) => EN[s] === undefined);
       assert.deepEqual(faltam, [], "Sem tradução no EN:\n  " + faltam.join("\n  "));
     },
   },
@@ -49,7 +49,7 @@ export default [
     rodar: async () => {
       const EN = carregarEN(), i18n = ler("js/i18n.js");
       const ini = i18n.indexOf("const EN = {"), fim = i18n.indexOf("\n};", ini);
-      const codigo = ["js/app.js", "js/tags.js", "index.html", "privacidade.html"].map(ler).join("\n") + i18n.slice(0, ini) + i18n.slice(fim);
+      const codigo = ["js/app.js", "js/recap.js", "js/tags.js", "index.html", "privacidade.html"].map(ler).join("\n") + i18n.slice(0, ini) + i18n.slice(fim);
       const usada = (k) => [k, k.replace(/"/g, '\\"'), k.replace(/'/g, "\\'"), k.replace(/\n/g, "\\n")].some((v) => ['"' + v + '"', "'" + v + "'", "`" + v + "`", ">" + v + "<"].some((q) => codigo.includes(q)));
       const sobram = Object.keys(EN).filter((k) => !usada(k));
       assert.deepEqual(sobram, [], "Traduções sem uso no EN:\n  " + sobram.join("\n  "));
