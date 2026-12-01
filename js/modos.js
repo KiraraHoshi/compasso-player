@@ -29,7 +29,7 @@ function escolherModo(k) {
 }
 function reaplicarModo() {
   if (typeof aplicarVel === "function") aplicarVel();
-  if (typeof trocarEfeitos === "function" && typeof ctx !== "undefined" && ctx) { trocarEfeitos(); montarEra(); }
+  if (typeof trocarEfeitos === "function" && typeof ctx !== "undefined" && ctx) trocarEfeitos(); // remonta efeitos e Época (montarFiltros → montarEra) depois de baixar o volume: sem estalo
   if (typeof aplicarVisual === "function") aplicarVisual(); // o mostrador do modo, a Época e as camadas do modo (aplicarModoVisual)
 }
 
@@ -104,10 +104,13 @@ function aplicarModoVisual() {
   if (m && m.grao && typeof prepararGrao === "function") prepararGrao();
   zerarModoVisual();
 }
-function passoModo(agora, fq, ativo) {
+function passoModo(agora, fq, ativo, escrever = true) {
   const m = receitaModo();
   if (!m || !MV.env) return;
-  if (APP.dataset.letra === "1") return; // a letra aberta vence: o modo não escreve nada (o som segue)
+  if (APP.dataset.letra === "1") return; // a letra aberta vence: o modo não escreve nada e as camadas saem pelo CSS (o som segue)
+  const faixa = typeof queue !== "undefined" ? queue[qi] : null;
+  if (!ativo || faixa !== MV.faixa) { MV.faixa = faixa; MV.drop = criarDrop(); MV.dropRest = 0; } // pausa ou música nova: a calma de antes não conta para drop
+  if (ativo && !cfg.leve && typeof vigiarBrilho === "function") vigiarBrilho(fq); // aparelho lento: mesma proteção dos visuais (data-semfx)
   const dt = fq * 16.667, leve = !!cfg.leve, k = ativo ? Math.max(0, Math.min(1.5, (+cfg.batF || 0.7) / 0.7)) : 0; // "força da batida" escala os golpes (0,7 = a receita)
   const b = ativo ? golpesQ.bumbo : 0, c = ativo ? golpesQ.caixa : 0, pr = ativo ? golpesQ.prato : 0;
   let golpe = b * k, clarao = 0;
@@ -117,11 +120,12 @@ function passoModo(agora, fq, ativo) {
   const e = MV.env.passo(Math.min(2, golpe), dt);
   const respira = ativo && m.respira ? m.respira * Math.max(0, Math.min(1, graveEnv)) : 0;
   const z = e * m.golpe.zoom + respira, x = m.tremida ? e * m.tremida * MV.lado : 0;
-  const cr = leve || !m.croma ? 0 : MV.cro.passo(c * k * m.croma, dt);
+  const cr = leve || !m.croma || APP.dataset.semfx === "1" ? 0 : MV.cro.passo(c * k * m.croma, dt);
   let pedido = Math.max(clarao, m.flashBumbo && b >= 0.75 ? m.flashBumbo * k : 0, m.flashCaixa && (c || pr >= 0.5) ? m.flashCaixa * k : 0);
   if (pedido && !MV.lim.pode(agora)) pedido = 0; // no máximo 3 flashes por segundo
   const fl = Math.min(leve ? 0.2 : 0.5, MV.fla.passo(Math.min(0.5, pedido), dt));
   const vin = leve || !m.vinheta ? 0 : m.vinheta * (m.tremida ? 0.6 + 0.4 * Math.min(1, e) : 1); // no Phonk a vinheta fecha no golpe
+  if (!escrever) return; // a conta roda todo quadro (o golpe dura um quadro); a tela só muda no ritmo dos desenhos
   escreverModo(z > 0.0015 ? (Math.round(z * 1000) / 1000).toFixed(3) : "", Math.round(x) ? String(Math.round(x)) : "", cr > 0.03 ? cr.toFixed(2) : "",
     fl > 0.02 ? fl.toFixed(2) : "", vin > 0.02 ? vin.toFixed(2) : "");
 }

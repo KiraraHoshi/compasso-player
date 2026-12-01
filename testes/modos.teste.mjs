@@ -357,6 +357,114 @@ export default [
       await p.print("modo-folha-320");
     },
   },
+  /* ---- acertos da revisão independente (1.28) ---- */
+  {
+    nome: "revisão: o modo só escreve estilo no ritmo dos desenhos (~60 por segundo), não em todo quadro de tela de 120 Hz",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { ritmoSvg.pode = () => false; });
+      assert.deepEqual(r.vistos.z, [""], "com o ritmo dos desenhos dizendo 'agora não', nada é escrito");
+    },
+  },
+  {
+    nome: "revisão: no modo leve a capa dá o zoom do golpe (a regra do leve não apaga o transform do modo)",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        const quadros = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+        definirLeve(true); escolherModo("phonk"); tocar(); await quadros(3);
+        const o = ouvirBatidas; let i = 0; ouvirBatidas = (a) => { o(a); return { bumbo: i++ % 6 === 0 ? 1 : 0, caixa: 0, prato: 0 }; };
+        const vistos = new Set(); for (let k = 0; k < 30; k++) { await quadros(1); vistos.add(getComputedStyle(document.getElementById("disc")).transform); }
+        ouvirBatidas = o; pausar(); return [...vistos];
+      });
+      assert.ok(r.some((t) => t && t !== "none"), `transform da capa no leve: ${r.join(" | ")}`);
+    },
+  },
+  {
+    nome: "revisão: com a letra aberta, a vinheta e o flash do modo saem de cima da letra",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => { escolherModo("phonk"); APP.dataset.letra = "1"; return ["fx-modo", "fx-flash"].map((id) => getComputedStyle(document.getElementById(id)).display); });
+      assert.deepEqual(r, ["none", "none"]);
+    },
+  },
+  {
+    nome: "revisão: pausa ou troca de música no meio de uma parte calma não gera drop falso (e sem pausa o drop continua valendo)",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("slowed"); const fl = document.getElementById("fx-flash");
+        const rodar = (meio) => { // o Slowed não pisca: flash aqui só existe no clarão do drop
+          aplicarModoVisual(); let t = 1000, maxFl = 0;
+          const passo = (ativo, grave, bumbo) => { t += 16; graveEnv = grave; golpesQ.bumbo = bumbo; golpesQ.caixa = golpesQ.prato = 0; passoModo(t, 1, ativo); maxFl = Math.max(maxFl, +fl.style.opacity || 0); };
+          for (let i = 0; i < 250; i++) passo(true, 1, 0);
+          for (let i = 0; i < 160; i++) passo(true, 0.2, 0);
+          meio(passo);
+          passo(true, 1, 1); for (let i = 0; i < 5; i++) passo(true, 1, 0);
+          return maxFl;
+        };
+        const semPausa = rodar(() => {});
+        const comPausa = rodar((passo) => { for (let i = 0; i < 60; i++) passo(false, 0.2, 0); });
+        const q0 = queue.slice(), i0 = qi; const comTroca = rodar(() => { queue = [queue[(qi + 1) % queue.length]]; qi = 0; }); queue = q0; qi = i0;
+        golpesQ.bumbo = 0; return { semPausa, comPausa, comTroca };
+      });
+      assert.ok(r.semPausa > 0, "controle: calma de 2,5 s e bumbo forte dão drop (clarão)");
+      assert.equal(r.comPausa, 0, "depois de uma pausa, o primeiro bumbo não é drop");
+      assert.equal(r.comTroca, 0, "depois de trocar de música, o primeiro bumbo não é drop");
+    },
+  },
+  {
+    nome: "revisão: aparelho lento — o modo liga a mesma proteção dos visuais (data-semfx) e então tira a separação de cores",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("phonk"); brilhoAura.desligado = false; brilhoAura.lento = 0; delete APP.dataset.semfx;
+        for (let i = 0; i < 80; i++) passoModo(1000 + i * 50, 3, true); // quadros de 50 ms seguidos
+        const semfx = APP.dataset.semfx;
+        let cr = false; for (let i = 0; i < 20; i++) { golpesQ.caixa = i % 3 === 0 ? 1 : 0; passoModo(9000 + i * 16, 1, true); if (DIAL.style.getPropertyValue("--me-cr")) cr = true; }
+        golpesQ.caixa = 0; return { semfx, cr };
+      });
+      assert.equal(r.semfx, "1", "a proteção ligou");
+      assert.equal(r.cr, false, "sem separação de cores no aparelho lento");
+    },
+  },
+  {
+    nome: "revisão: no modo o laço não grava a mola da capa (--ds) que a tela do modo ignora",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        const quadros = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+        cfg.leve = false; escolherModo("phonk"); tocar(); await quadros(3); DIAL.style.removeProperty("--ds");
+        const o = ouvirBatidas; let i = 0; ouvirBatidas = (a) => { o(a); return { bumbo: i++ % 6 === 0 ? 1 : 0, caixa: 0, prato: 0 }; };
+        const vistos = new Set(); for (let k = 0; k < 30; k++) { await quadros(1); vistos.add(DIAL.style.getPropertyValue("--ds")); }
+        ouvirBatidas = o; pausar(); return [...vistos];
+      });
+      assert.deepEqual(r, [""]);
+    },
+  },
+  {
+    nome: "revisão: ligar e desligar o modo monta a Época uma vez só (depois de baixar o volume), não duas",
+    antes: APOIO,
+    rodar: async (p) => {
+      const n = await p.avaliar(async () => {
+        prepararAudio(); cfg.era = "80"; montarFiltros(); let k = 0; const m0 = montarEra; montarEra = function () { k++; return m0.apply(this, arguments); };
+        escolherModo("slowed"); await new Promise((ok) => setTimeout(ok, 200)); const a = k; k = 0;
+        escolherModo(""); await new Promise((ok) => setTimeout(ok, 200)); montarEra = m0; return [a, k];
+      });
+      assert.deepEqual(n, [1, 1]);
+    },
+  },
+  {
+    nome: "revisão (já existia): reverb adulterado no backup (\"toString\") não quebra a cadeia de som",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        restaurarBackup({ formato: "compasso-backup", versao: 1, ajustes: { reverb: "toString" } });
+        prepararAudio(); let erro = ""; try { montarFiltros(); } catch (e) { erro = String(e); }
+        return { erro, rv: efeitosEfetivos().reverb };
+      });
+      assert.equal(r.erro, ""); assert.equal(r.rv, "nenhum");
+    },
+  },
   {
     nome: "modos: um laço só (js/modos.js não pede quadro nem cria relógio)",
     node: true,

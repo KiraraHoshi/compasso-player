@@ -1467,14 +1467,15 @@ function quadro(ts) {
     const k = cfg.reage ? cfg.batF : 0, env = Math.max(0, Math.min(1, (graveEnv - gravePiso * 0.88) / Math.max(0.12, 1 - gravePiso * 0.88)));
     const E = calmo ? ESTILOS_AURA.padrao : estiloAura(), agE = performance.now(); // com "reduzir movimento" o estilo só muda as cores
     escDisco = molaCapa.passo(ativo ? golpeBumbo : 0, k, env, agE, fqQ, E.soco); // soco no bumbo, volta como mola e respira pouco entre as batidas
-    const ev = escDisco.toFixed(3); if (svgOk && ev !== ultEsc) { ultEsc = ev; DIAL.style.setProperty("--ds", ev); }
+    const modoTela = APP.dataset.visual === "modo"; // 1.28: a capa do modo tem transform próprio
+    const ev = escDisco.toFixed(3); if (svgOk && !modoTela && ev !== ultEsc) { ultEsc = ev; DIAL.style.setProperty("--ds", ev); }
     const tr = tremidaCapa.passo(E, ativo ? golpeBumbo : 0, k, fqQ); // o golpe dura um quadro: a conta roda sempre
     if (E.balanco) { if (playing) balFase += (fqQ * 16.667) / 1300; balAmp += ((playing ? 1 : 0) - balAmp) * (1 - Math.pow(0.93, fqQ)); } else balAmp = 0; // Lo-fi: a capa balança devagar enquanto a música toca e endireita ao pausar
-    if (svgOk) pintarFxCapa(tr.x, tr.y, E.balanco ? Math.sin(balFase) * E.balanco * balAmp : 0, ativo && E.clarao ? Math.min(1, escuta.O.caixa.env * E.clarao * k) : 0);
-    if (svgOk) pintarTranco(E.zoom && ativo ? escuta.O.bumbo.env * k : 0, E.vinheta); // Phonk: o golpe pega a tela toda, não só a capa
+    if (svgOk && !modoTela) pintarFxCapa(tr.x, tr.y, E.balanco ? Math.sin(balFase) * E.balanco * balAmp : 0, ativo && E.clarao ? Math.min(1, escuta.O.caixa.env * E.clarao * k) : 0);
+    if (svgOk && !modoTela) pintarTranco(E.zoom && ativo ? escuta.O.bumbo.env * k : 0, E.vinheta); // Phonk: o golpe pega a tela toda, não só a capa
     if (E.grao && playing && FX_AURA && agE - ultGrao > 90) { ultGrao = agE; FX_AURA.style.transform = `translate3d(${(Math.random() * 96) | 0}px,${(Math.random() * 96) | 0}px,0)`; } // o chuvisco muda de lugar ~11 vezes por segundo (só desloca a camada, sem repintar)
   }
-  if (naTela && APP.dataset.visual === "modo" && typeof passoModo === "function") passoModo(performance.now(), fqQ, ativo); // 1.28: modo Edit (js/modos.js)
+  if (naTela && APP.dataset.visual === "modo" && typeof passoModo === "function") passoModo(performance.now(), fqQ, ativo, svgOk); // 1.28: modo Edit (js/modos.js); escreve só no ritmo dos desenhos (~60/s)
   if (naTela && playing) medirQuadro();
   if (!leve || (quadros++ & 1)) desenharViz();
   requestAnimationFrame(quadro);
@@ -2322,7 +2323,7 @@ function impulsoReverb(c, segundos, decai) { // ruído estéreo que some aos pou
 }
 const impulsos = {};
 function criarReverb(c, tipo) {
-  const r = REVERBS[tipo]; if (!r) return null;
+  const r = Object.prototype.hasOwnProperty.call(REVERBS, tipo) ? REVERBS[tipo] : null; if (!r) return null; // "toString" de backup adulterado não vira reverb
   const entrada = c.createGain(), saida = c.createGain(), seco = c.createGain(), molhado = c.createGain(), conv = c.createConvolver();
   const chave = tipo + "@" + c.sampleRate; // gerar o impulso custa caro no celular: faz uma vez por tipo
   seco.gain.value = 0.9; molhado.gain.value = tipo === "salao" ? 0.5 : 0.28; conv.buffer = impulsos[chave] || (impulsos[chave] = impulsoReverb(c, r[0], r[1]));
@@ -2354,7 +2355,7 @@ let efeitosVivos = null;
 function efeitosEfetivos() {
   const m = receitaModoSegura();
   if (m) return { reverb: REVERBS[m.reverb] ? m.reverb : "nenhum", apGraves: m.apGraves, apAgudos: m.apAgudos, apInt: m.apInt, corte: +m.corte || 0 };
-  return { reverb: NOMES_REVERB[cfg.reverb] ? cfg.reverb : "nenhum", apGraves: +cfg.apGraves || 0, apAgudos: +cfg.apAgudos || 0, apInt: +cfg.apInt || 0, corte: 0 };
+  return { reverb: Object.prototype.hasOwnProperty.call(NOMES_REVERB, cfg.reverb) ? cfg.reverb : "nenhum", apGraves: +cfg.apGraves || 0, apAgudos: +cfg.apAgudos || 0, apInt: +cfg.apInt || 0, corte: 0 };
 }
 const assinaturaEfeitos = () => { const e = efeitosEfetivos(); return [!!(e.apGraves || e.apAgudos || e.apInt), +cfg.largura > 1, e.reverb, e.corte].join("|"); };
 let tapEscuta = null; // nó que está ligado ao ramo dos desenhos (atrasoViz) agora; null = saidaEra (como prepararAudio liga)
