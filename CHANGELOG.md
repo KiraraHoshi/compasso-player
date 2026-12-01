@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 1.28.0
+- Ajustes internos de som e de tela, preparando novidades.
+
 ## 1.27.2
 - Ajustes internos de segurança.
 
