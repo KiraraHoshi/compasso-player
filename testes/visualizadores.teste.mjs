@@ -198,16 +198,19 @@ export default [
     },
   },
   {
-    nome: "Relógio: na caixa o ponteiro fino dá um tranco e no prato treme de leve, e os dois voltam ao lugar",
+    nome: "Relógio: na caixa o ponteiro fino dá um tranco forte e no prato treme, e os dois voltam ao lugar",
     rodar: async (p) => {
       const r = await p.avaliar(() => {
         const desvio = (caixa, prato) => { const P = criarPonteiro(); let mx = 0, a = 0; a = P.passo(0, 1, caixa, prato); mx = Math.abs(a); for (let i = 0; i < 60; i++) { a = P.passo(0, 1); mx = Math.max(mx, Math.abs(a)); } return { mx, fim: a }; };
-        return { caixa: desvio(1, 0), prato: desvio(0, 1), nada: desvio(0, 0) };
+        const P = criarPonteiro(); let rajada = 0; // caixa e prato no ritmo mais rápido que a escuta aceita: o ponteiro não pode disparar
+        for (let i = 0; i < 600; i++) rajada = Math.max(rajada, Math.abs(P.passo(0, 1, i % 10 === 0 ? 1 : 0, i % 4 === 0 ? 1 : 0)));
+        return { caixa: desvio(1, 0), prato: desvio(0, 1), nada: desvio(0, 0), rajada };
       });
-      assert.ok(r.caixa.mx > 1.2 && r.caixa.mx < 4, `tranco da caixa: ${r.caixa.mx.toFixed(2)} graus`);
-      assert.ok(r.prato.mx > 0.2 && r.prato.mx < r.caixa.mx * 0.6, `tremida do prato: ${r.prato.mx.toFixed(2)} graus`);
+      /* 1.27.1: o Jo-ah achou fraco; agora uns 8 graus na caixa e 3 no prato */ assert.ok(r.caixa.mx > 6 && r.caixa.mx < 12, `tranco da caixa: ${r.caixa.mx.toFixed(2)} graus`);
+      assert.ok(r.prato.mx > 2 && r.prato.mx < r.caixa.mx * 0.6, `tremida do prato: ${r.prato.mx.toFixed(2)} graus`);
       assert.ok(Math.abs(r.caixa.fim) < 0.05 && Math.abs(r.prato.fim) < 0.05, "volta ao lugar: só o bumbo avança o ponteiro");
       assert.equal(r.nada.mx, 0);
+      assert.ok(r.rajada < 15, `rajada de caixa e prato fica perto do lugar: ${r.rajada.toFixed(1)} graus`);
     },
   },
   {

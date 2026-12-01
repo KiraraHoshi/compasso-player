@@ -1356,13 +1356,13 @@ function ouvirBatidas(agora) {
    O ponteiro âmbar marca quanto da música já passou. O fino anda um tracinho (6 graus) a cada golpe de bumbo,
    com o tranco de relógio: passa um pouco do ponto e volta. */
 const golpeForte = (g) => (g >= 0.75 ? g : 0); // o ponteiro grande só anda nos graves bem definidos (golpe perto do mais forte dos últimos segundos)
-/* 1.26.8: a caixa dá um tranco para a frente (uns 3 graus) e o prato faz o ponteiro tremer de leve; os dois voltam ao lugar.
+/* 1.26.8: a caixa dá um tranco para a frente (1.27.1: uns 8 graus) e o prato faz o ponteiro tremer (uns 3); os dois voltam ao lugar.
    Só o bumbo avança o ponteiro, então ele continua contando as batidas. */
 function criarPonteiro() {
   let a = 0, v = 0, alvo = 0, lado = 1;
   return { passo(golpe, fq, caixa = 0, prato = 0) {
-    if (caixa) v += 3.4 * caixa;
-    if (prato) { lado = -lado; v += 0.9 * prato * lado; }
+    if (caixa) v += 8.4 * caixa; // 1.27.1: o Jo-ah achou fraco; uns 8 graus
+    if (prato) { lado = -lado; v += 3.1 * prato * lado; } // uns 3 graus
     if (golpe) alvo += 6; v += (alvo - a) * 0.32 * fq; v *= Math.pow(0.66, fq); a += v * fq; // mola mais solta: o tranco aparece
     if (Math.abs(alvo - a) < 1e-3 && Math.abs(v) < 1e-3) { a = alvo; v = 0; } // assentou: o número para de mudar (e a tela também)
     if (alvo > 3600) { alvo -= 3600; a -= 3600; } // dez voltas a menos: o ponteiro fica no mesmo lugar e o número não cresce sem fim
@@ -4332,7 +4332,7 @@ function acaoSel(a) {
 }
 
 /* ===================== Boas-vindas, instalação e sobre ===================== */
-const VERSAO = "1.27.0";
+const VERSAO = "1.27.1";
 /* De onde vêm as versões novas: a versão da Google Play atualiza pela loja (e não pode mandar baixar APK de fora);
    o APK de teste aponta para o GitHub; o site só avisa quais botões abrem o navegador. */
 function notaAtualizacao(nativo, loja) {
