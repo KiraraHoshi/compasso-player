@@ -2313,7 +2313,7 @@ if (cfg.eq.modo !== 10) cfg.eq.modo = 5;
 const eqBandas = () => (cfg.eq.modo === 10 ? EQ10 : EQ5);
 const eqGanhos = () => (cfg.eq.modo === 10 ? cfg.eq.g10 : cfg.eq.g);
 /* ---- Efeitos (1.19): aprimorador, 3D e reverb. Cada construtora aceita qualquer contexto de áudio (os testes usam um OfflineAudioContext) ---- */
-const REVERBS = { nenhum: null, sala: [1.2, 3], palco: [2.2, 2.5], catedral: [4.5, 2] }; // [segundos, quão rápido decai]
+const REVERBS = { nenhum: null, sala: [1.2, 3], palco: [2.2, 2.5], catedral: [4.5, 2], salao: [3.2, 1.6] }; // salao: só o modo Edit usa (mais molhado) // [segundos, quão rápido decai]
 function impulsoReverb(c, segundos, decai) { // ruído estéreo que some aos poucos: gerado no aparelho, sem arquivo
   const n = Math.max(1, Math.round(c.sampleRate * segundos)), b = c.createBuffer(2, n, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decai); }
@@ -2324,7 +2324,7 @@ function criarReverb(c, tipo) {
   const r = REVERBS[tipo]; if (!r) return null;
   const entrada = c.createGain(), saida = c.createGain(), seco = c.createGain(), molhado = c.createGain(), conv = c.createConvolver();
   const chave = tipo + "@" + c.sampleRate; // gerar o impulso custa caro no celular: faz uma vez por tipo
-  seco.gain.value = 0.9; molhado.gain.value = 0.28; conv.buffer = impulsos[chave] || (impulsos[chave] = impulsoReverb(c, r[0], r[1]));
+  seco.gain.value = 0.9; molhado.gain.value = tipo === "salao" ? 0.5 : 0.28; conv.buffer = impulsos[chave] || (impulsos[chave] = impulsoReverb(c, r[0], r[1]));
   entrada.connect(seco).connect(saida); entrada.connect(conv).connect(molhado).connect(saida);
   return { entrada, saida, nos: [entrada, seco, conv, molhado, saida] };
 }
@@ -2349,30 +2349,50 @@ function criarAprimorador(c, graves, agudos, intensidade) {
   return { entrada, saida, graves: entrada, agudos: ag, mix, nos: [entrada, ag, direto, cp, mix, saida] };
 }
 let efeitosVivos = null;
-const assinaturaEfeitos = () => [!!(+cfg.apGraves || +cfg.apAgudos || +cfg.apInt), +cfg.largura > 1, REVERBS[cfg.reverb] ? cfg.reverb : "nenhum"].join("|");
-function montarEfeitos(depois) { // aprimorador → 3D → reverb; efeito no valor neutro não entra na cadeia
-  efeitosNos.forEach((n) => n.disconnect()); efeitosNos = [];
-  const blocos = [], ap = (+cfg.apGraves || +cfg.apAgudos || +cfg.apInt) ? criarAprimorador(ctx, cfg.apGraves, cfg.apAgudos, cfg.apInt) : null, lg = +cfg.largura > 1 ? criarLargura(ctx, +cfg.largura) : null;
+/* 1.28: com modo Edit, reverb e aprimorador são os do modo (no lugar dos da pessoa) e entra o corte de agudos; cfg não muda */
+function efeitosEfetivos() {
+  const m = receitaModoSegura();
+  if (m) return { reverb: REVERBS[m.reverb] ? m.reverb : "nenhum", apGraves: m.apGraves, apAgudos: m.apAgudos, apInt: m.apInt, corte: +m.corte || 0 };
+  return { reverb: NOMES_REVERB[cfg.reverb] ? cfg.reverb : "nenhum", apGraves: +cfg.apGraves || 0, apAgudos: +cfg.apAgudos || 0, apInt: +cfg.apInt || 0, corte: 0 };
+}
+const assinaturaEfeitos = () => { const e = efeitosEfetivos(); return [!!(e.apGraves || e.apAgudos || e.apInt), +cfg.largura > 1, e.reverb, e.corte].join("|"); };
+let tapEscuta = null; // nó que está ligado ao ramo dos desenhos (atrasoViz) agora; null = saidaEra (como prepararAudio liga)
+const pontoEscuta = () => tapEscuta || saidaEra;
+function religarEscuta(no) { // 1.28: a escuta pode sair de antes do reverb do modo (a cauda do salão apagava o bumbo); o caminho do som não muda
+  if (!atrasoViz || !saidaEra) return;
+  const novo = no || saidaEra, velho = pontoEscuta();
+  if (novo === velho) return;
+  try { velho.disconnect(atrasoViz); } catch (e) { /* o nó velho já saiu junto com os efeitos antigos */ }
+  novo.connect(atrasoViz); tapEscuta = no || null;
+}
+function montarEfeitos(depois) { // aprimorador → 3D → reverb → corte; efeito no valor neutro não entra na cadeia
+  efeitosNos.forEach((n) => n.disconnect()); efeitosNos = []; // se a escuta saía de um nó daqui, ele saiu junto; religarEscuta liga a nova
+  const e = efeitosEfetivos(), m = receitaModoSegura();
+  const blocos = [], ap = (e.apGraves || e.apAgudos || e.apInt) ? criarAprimorador(ctx, e.apGraves, e.apAgudos, e.apInt) : null, lg = +cfg.largura > 1 ? criarLargura(ctx, +cfg.largura) : null;
   if (ap) blocos.push(ap);
   if (lg) blocos.push(lg);
-  const rv = criarReverb(ctx, cfg.reverb); if (rv) blocos.push(rv);
+  const antes = blocos.length ? blocos[blocos.length - 1].saida : depois; // o que sai logo antes do reverb
+  const rv = criarReverb(ctx, e.reverb); if (rv) blocos.push(rv);
+  if (e.corte) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = e.corte; f.Q.value = 0.5; blocos.push({ entrada: f, saida: f, nos: [f] }); }
   efeitosVivos = { assin: assinaturaEfeitos(), ap, lg };
-  return blocos.reduce((a, b) => { a.connect(b.entrada); efeitosNos.push(...b.nos); return b.saida; }, depois);
+  const fim = blocos.reduce((a, b) => { a.connect(b.entrada); efeitosNos.push(...b.nos); return b.saida; }, depois);
+  if (m && rv) { const t = ctx.createGain(); t._escuta = true; antes.connect(t); efeitosNos.push(t); religarEscuta(t); } else religarEscuta(null);
+  return fim;
 }
 function atualizarEfeitos() { // os mesmos efeitos continuam ligados? só muda o valor (arrastar a faixa não corta o som); senão remonta
   if (!ctx) return;
-  const v = efeitosVivos, t = ctx.currentTime;
+  const v = efeitosVivos, t = ctx.currentTime, e = efeitosEfetivos();
   if (!v || v.assin !== assinaturaEfeitos()) return trocarEfeitos();
   if (v.lg) v.lg.lado.gain.setTargetAtTime(0.5 * Math.max(1, Math.min(2, +cfg.largura)), t, 0.03);
   if (v.ap) {
-    v.ap.graves.gain.setTargetAtTime(Math.max(-6, Math.min(9, +cfg.apGraves || 0)), t, 0.03);
-    v.ap.agudos.gain.setTargetAtTime(Math.max(-6, Math.min(9, +cfg.apAgudos || 0)), t, 0.03);
-    v.ap.mix.gain.setTargetAtTime(Math.max(0, Math.min(1, +cfg.apInt || 0)) * 0.6, t, 0.03);
+    v.ap.graves.gain.setTargetAtTime(Math.max(-6, Math.min(9, e.apGraves)), t, 0.03);
+    v.ap.agudos.gain.setTargetAtTime(Math.max(-6, Math.min(9, e.apAgudos)), t, 0.03);
+    v.ap.mix.gain.setTargetAtTime(Math.max(0, Math.min(1, e.apInt)) * 0.6, t, 0.03);
   }
 }
 const NOMES_REVERB = { nenhum: T("Nenhum"), sala: T("Sala"), palco: T("Palco"), catedral: T("Catedral") };
 const htmlAmp = () => chipsDe(AMPS.map((v) => [String(v), Math.round(v * 100) + "%"]), String(ganhoAmp()), "data-amp");
-const htmlReverb = () => chipsDe(Object.keys(REVERBS).map((k) => [k, NOMES_REVERB[k]]), REVERBS[cfg.reverb] ? cfg.reverb : "nenhum", "data-reverb");
+const htmlReverb = () => chipsDe(Object.keys(NOMES_REVERB).map((k) => [k, NOMES_REVERB[k]]), NOMES_REVERB[cfg.reverb] ? cfg.reverb : "nenhum", "data-reverb"); // o salão do modo Edit não aparece aqui
 const htmlLargura = (id) => `<div class="opt"><label for="${id}">${T("Efeito 3D")}</label><input type="range" id="${id}" data-fx="largura" min="0" max="100" step="5" value="${Math.round((Math.max(1, Math.min(2, +cfg.largura || 1)) - 1) * 100)}"></div>`;
 function escolherReverb(k) { cfg.reverb = REVERBS[k] ? k : "nenhum"; salvarCfg(); atualizarEfeitos(); marcarFerramentas(); }
 function escolherLargura(pct) { cfg.largura = 1 + Math.max(0, Math.min(100, +pct || 0)) / 100; salvarCfg(); atualizarEfeitos(); marcarFerramentas(); }
@@ -3626,7 +3646,8 @@ function montarEra() {
   eraIn.disconnect();
   eraNos.forEach((n) => { try { if (n.stop) n.stop(); } catch (e) { /* já parado */ } n.disconnect(); });
   eraNos = []; ruido = null;
-  const era = String(cfg.era || "off"), N = (n) => (eraNos.push(n), n);
+  const era = receitaModoSegura() ? "off" : String(cfg.era || "off"), N = // 1.28: com modo Edit a Época fica de fora (o modo é o som)
+    (n) => (eraNos.push(n), n);
   const bq = (tipo, f, g, q) => { const b = N(ctx.createBiquadFilter()); b.type = tipo; b.frequency.value = f; if (g !== undefined) b.gain.value = g; if (q) b.Q.value = q; return b; };
   const sat = (k) => { const w = N(ctx.createWaveShaper()); w.curve = curvaSat(k); w.oversample = "2x"; return w; };
   const wow = (...lfos) => { // oscilação de velocidade: um atraso curto que varia devagar
@@ -3659,7 +3680,7 @@ function aplicarVisual() {
   { const e = estiloAura(); a.dataset.estilo = e === ESTILOS_AURA.padrao ? "" : cfg.auraEst; if (e.grao) prepararGrao(); else if (FX_AURA) FX_AURA.style.transform = ""; atualizarCorViz(); } // a escolha "seguir a capa" é outra nos estilos com cores próprias
   zerarPicosRelogio(); acordarViz();
   ajustarDial(); // o LED do celular estica o mostrador: ao sair dele pelo pincel, volta ao quadrado na hora
-  a.dataset.era = cfg.era && cfg.era !== "off" ? cfg.era : "";
+  a.dataset.era = cfg.era && cfg.era !== "off" && !receitaModoSegura() ? cfg.era : "";
   pintarCena();
 }
 function pintarCena() {

@@ -92,4 +92,66 @@ export default [
       assert.equal((fonte.match(/playbackRate: x\.demo \? 1 : velEfetiva\(\)/g) || []).length, 2);
     },
   },
+  {
+    nome: "modos: o modo troca reverb e aprimorador pelos dele e põe o corte de agudos; desligar volta aos da pessoa; o salão não aparece em Som",
+    antes: APOIO,
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        prepararAudio(); cfg.reverb = "sala"; cfg.apGraves = 3; cfg.apAgudos = 0; cfg.apInt = 0.5;
+        const pessoa = JSON.stringify(efeitosEfetivos());
+        escolherModo("slowed"); const slowed = efeitosEfetivos();
+        escolherModo("phonk"); const phonk = efeitosEfetivos();
+        escolherModo(""); const volta = JSON.stringify(efeitosEfetivos());
+        return { pessoa, slowed, phonk, volta, cfgIntacto: [cfg.reverb, cfg.apGraves, cfg.apInt].join("|"), chips: htmlReverb() };
+      });
+      assert.equal(r.slowed.reverb, "salao");
+      assert.ok(r.slowed.corte > 0, "o Slowed abafa os agudos");
+      assert.equal(r.phonk.reverb, "nenhum");
+      assert.ok(r.phonk.apGraves >= 6, "o Phonk reforça os graves");
+      assert.equal(r.phonk.corte, 0);
+      assert.equal(r.volta, r.pessoa, "desligado: os efeitos da pessoa");
+      assert.equal(r.cfgIntacto, "sala|3|0.5");
+      assert.doesNotMatch(r.chips, /salao/);
+    },
+  },
+  {
+    nome: "modos: com modo ligado a Época sai da cadeia; a escuta ouve antes do reverb do Slowed e volta ao fim da cadeia sem ele",
+    antes: APOIO,
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        prepararAudio(); cfg.era = "80"; montarEra(); const eraAntes = eraNos.length;
+        escolherModo("slowed"); montarFiltros(); montarEra();
+        const eraModo = eraNos.length, tapSlowed = pontoEscuta() !== saidaEra, marca = !!pontoEscuta()._escuta;
+        escolherModo("nightcore"); montarFiltros();
+        const tapNight = pontoEscuta() === saidaEra;
+        escolherModo(""); montarFiltros(); montarEra();
+        return { eraAntes, eraModo, tapSlowed, marca, tapNight, eraDepois: eraNos.length, cfgEra: cfg.era, dsEra: document.getElementById("app").dataset.era };
+      });
+      assert.ok(r.eraAntes > 0, "a Época de 80 monta a cadeia dela");
+      assert.equal(r.eraModo, 0, "com modo, a Época fica de fora");
+      assert.ok(r.tapSlowed && r.marca, "no Slowed a escuta sai de antes do reverb");
+      assert.ok(r.tapNight, "sem reverb do modo, a escuta fica no fim da cadeia");
+      assert.ok(r.eraDepois > 0, "desligado: a Época volta");
+      assert.equal(r.cfgEra, "80");
+    },
+  },
+  {
+    nome: "modos: ligando e desligando o Slowed várias vezes, o ramo dos desenhos fica ligado a exatamente um nó (nunca surdo, nunca dobrado)",
+    antes: APOIO,
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        const fontes = new Map(), P = AudioNode.prototype, c0 = P.connect, d0 = P.disconnect;
+        P.connect = function (dest, ...x) { if (dest && dest === atrasoViz) fontes.set(this, (fontes.get(this) || 0) + 1); return c0.call(this, dest, ...x); };
+        P.disconnect = function (dest, ...x) { if (!dest || dest === atrasoViz) fontes.delete(this); return d0.call(this, dest, ...x); };
+        prepararAudio(); montarFiltros();
+        const passos = [];
+        for (const k of ["slowed", "", "slowed", "nightcore", "slowed", "phonk", ""]) { escolherModo(k); montarFiltros(); passos.push([...fontes.values()].reduce((a, b) => a + b, 0)); }
+        const fim = fontes.has(saidaEra);
+        P.connect = c0; P.disconnect = d0;
+        return { passos, fim };
+      });
+      assert.deepEqual(r.passos, [1, 1, 1, 1, 1, 1, 1], "uma ligação só ao atrasoViz em cada passo");
+      assert.ok(r.fim, "desligado, a escuta volta ao fim da cadeia");
+    },
+  },
 ];

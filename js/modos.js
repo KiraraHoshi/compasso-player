@@ -29,6 +29,7 @@ function escolherModo(k) {
 }
 function reaplicarModo() {
   if (typeof aplicarVel === "function") aplicarVel();
-  if (typeof trocarEfeitos === "function" && typeof ctx !== "undefined" && ctx) trocarEfeitos();
+  if (typeof trocarEfeitos === "function" && typeof ctx !== "undefined" && ctx) { trocarEfeitos(); montarEra(); }
+  if (typeof aplicarVisual === "function") aplicarVisual(); // a Época também mexe no mostrador
   if (typeof aplicarModoVisual === "function") aplicarModoVisual();
 }
