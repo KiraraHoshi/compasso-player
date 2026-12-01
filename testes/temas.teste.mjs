@@ -12,6 +12,8 @@ export default [
       const subs = await p.avaliar(() => todosTemas().map((t) => [t.id, escuro(t), (new DOMParser().parseFromString(cardTema(t), "text/html").querySelector(".sub") || {}).textContent]));
       for (const [id, esc, sub] of subs) assert.equal(sub, esc ? "Escuro" : "Claro", id);
       assert.ok(!(await p.avaliar(() => todosTemas().map(cardTema).join(""))).includes("Grátis"));
+      // o fundo mudado pela pessoa vale: o Orologia Escuro com fundo branco passa a dizer Claro
+      assert.equal(await p.avaliar(() => { cfg.ajustes.escuro = { fundo: "#FFFFFF" }; const h = cardTema(temaPorId("escuro")); delete cfg.ajustes.escuro; return new DOMParser().parseFromString(h, "text/html").querySelector(".sub").textContent; }), "Claro");
     },
   },
   {

@@ -42,14 +42,15 @@ export default [
     },
   },
   {
-    // 1.26.11: tradução que nenhum arquivo usa é sobra (texto mudado ou apagado); procura o texto cru, como está no código
+    // 1.26.11: tradução que nenhum arquivo usa é sobra (texto mudado ou apagado). Vale só o texto inteiro entre aspas, crases
+    // ou entre > e < (no HTML): um comentário ou um pedaço de outro texto ("Tocando" em "Tocando agora") não conta como uso
     nome: "toda tradução do EN é usada em algum lugar do app",
     node: true,
     rodar: async () => {
       const EN = carregarEN(), i18n = ler("js/i18n.js");
       const ini = i18n.indexOf("const EN = {"), fim = i18n.indexOf("\n};", ini);
       const codigo = ["js/app.js", "js/tags.js", "index.html", "privacidade.html"].map(ler).join("\n") + i18n.slice(0, ini) + i18n.slice(fim);
-      const usada = (k) => [k, k.replace(/"/g, '\\"'), k.replace(/'/g, "\\'"), k.replace(/\n/g, "\\n")].some((v) => codigo.includes(v));
+      const usada = (k) => [k, k.replace(/"/g, '\\"'), k.replace(/'/g, "\\'"), k.replace(/\n/g, "\\n")].some((v) => ['"' + v + '"', "'" + v + "'", "`" + v + "`", ">" + v + "<"].some((q) => codigo.includes(q)));
       const sobram = Object.keys(EN).filter((k) => !usada(k));
       assert.deepEqual(sobram, [], "Traduções sem uso no EN:\n  " + sobram.join("\n  "));
     },
