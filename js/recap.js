@@ -81,7 +81,7 @@ function abrirRecap(ano = anoRecapPadrao()) {
     document.body.appendChild(el);
     ligarSequencia(el);
   }
-  if (!emRecap()) RS.foco = document.activeElement;
+  if (!emRecap()) { RS.foco = document.activeElement; iniciarEscolhas(); } // trocar de ano mantém as escolhas do cartão
   document.body.dataset.recap = "1";
   RS.ano = ano; RS.R = R; RS.telas = recapTelas(R); RS.pausa = false; RS.segurou = false;
   const anos = anosRecap();
@@ -151,20 +151,206 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("visibilitychange", () => { if (emRecap()) agendarTela(); }); // app escondido: o relógio para; volta: recomeça
 
-/* ===================== Cartão (painel) ===================== */
-function painelCartao(R) {
-  return `<p class="rs-fino">${T("Seu cartão de {0}", R.ano)}</p><img class="rs-previa" alt="${T("Imagem do seu Recap {0}", R.ano)}"><div class="btns rs-botoes"><button class="btn" data-rshare>${T("Compartilhar")}</button><button class="btn ghost" data-rbaixar>${T("Baixar imagem")}</button></div>`;
+/* ===================== Cartão ===================== */
+/* Imagem de 1080×1920, sempre escura (fica bonita em qualquer rede social). Grátis: Noite Orologia, fundo do tema.
+   Apoio: Capa viva e Relógio, fundo com foto (a do app ou uma só do Recap) e a cor da música, da foto ou harmonizada. */
+const CHAVE_RECAP_FUNDO = "compasso.recapFundo";
+const RO = { estilo: "noite", fundo: "tema", cor: "musica", desfoque: 6 }; // escolhas do cartão nesta abertura do Recap
+const lerLocal = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const temFundoRecap = () => !!lerLocal(CHAVE_RECAP_FUNDO);
+const carregarImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+async function capaBitmap(x) { const b = blobCapa(x); if (!b) return null; try { return await createImageBitmap(b); } catch (e) { return null; } }
+/* recorte "cobrir" (como background-size:cover) */
+const recorte = (img, w, h) => { const iw = img.width, ih = img.height, k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k; return [(iw - sw) / 2, (ih - sh) / 2, sw, sh]; };
+/* desfoque: ctx.filter quando o aparelho tem; senão reduz e amplia (WebView antigo) */
+function desenharDesfocado(c, img, w, h, px) {
+  const [sx, sy, sw, sh] = recorte(img, w, h);
+  if (px <= 0) return c.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  if ("filter" in c) { c.save(); c.filter = `blur(${px}px)`; c.drawImage(img, sx, sy, sw, sh, -px * 2, -px * 2, w + px * 4, h + px * 4); c.restore(); return; }
+  const k = Math.max(4, px), tmp = document.createElement("canvas");
+  tmp.width = Math.max(2, Math.round(w / k)); tmp.height = Math.max(2, Math.round(h / k));
+  tmp.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
+  c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(tmp, 0, 0, w, h); c.restore();
 }
-let cartaoAtual = null;
+/* "Harmonizar": a foto em tons de cinza pintada entre as duas cores da música (escura nas sombras, clara nas luzes). Feito numa cópia pequena, por custo. */
+function harmonizar(img, claro, escuroCor) {
+  const cv = document.createElement("canvas"); cv.width = 270; cv.height = 480;
+  const g = cv.getContext("2d"), [sx, sy, sw, sh] = recorte(img, 270, 480);
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, 270, 480);
+  const a = paraRgb(misturar(escuroCor, "#000000", 0.55)) || [20, 20, 30], b = paraRgb(claro) || [220, 220, 230];
+  const im = g.getImageData(0, 0, 270, 480), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    d[i] = a[0] + (b[0] - a[0]) * l; d[i + 1] = a[1] + (b[1] - a[1]) * l; d[i + 2] = a[2] + (b[2] - a[2]) * l;
+  }
+  g.putImageData(im, 0, 0);
+  return cv;
+}
+/* duas cores da foto (clara e escura), pelo tom mais forte dela; foto sem cor dá prata */
+function corDaImagem(img) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 32;
+  const g = cv.getContext("2d"); g.drawImage(img, 0, 0, 32, 32);
+  const d = g.getImageData(0, 0, 32, 32).data, baldes = Array.from({ length: 12 }, () => ({ p: 0, h: 0, s: 0, n: 0 }));
+  for (let i = 0; i < d.length; i += 4) {
+    const [h, s, l] = rgbHsl([d[i], d[i + 1], d[i + 2]]); if (s < 0.2 || l < 0.1 || l > 0.94) continue;
+    const bk = baldes[Math.floor(h * 12) % 12]; bk.p += s; bk.h += h; bk.s += s; bk.n++;
+  }
+  const top = baldes.filter((q) => q.n).sort((x, y) => y.p - x.p)[0];
+  if (!top) return ["#E4E4EA", "#8E8E9A"];
+  const h = top.h / top.n, s = Math.max(0.45, top.s / top.n);
+  return [hex(hslRgb(h, s, 0.7)), hex(hslRgb(h, s, 0.32))];
+}
+/* duas cores da capa da música do ano, ajustadas para fundo escuro; sem capa, as do tema */
+async function coresDaMusica(x, tEsc) {
+  if (!x) return [tEsc.destaque, tEsc.secundaria];
+  const p = await paletaDaCapa(x, tEsc);
+  if (!p || p.neutro) return blobCapa(x) ? NEUTRO(tEsc) : [ajustarL(rgbHsl(paraRgb(tEsc.destaque) || [156, 155, 245]), tEsc), ajustarL(rgbHsl(paraRgb(tEsc.secundaria) || [227, 201, 138]), tEsc, 0.4)];
+  return [ajustarL(p.h1, tEsc), ajustarL(p.h2, tEsc, 0.4)];
+}
+async function desenharRecap(op = {}) {
+  const R = dadosRecap(op.ano), apoio = apoioAtivo(), W = 1080, H = 1920;
+  const estilo = apoio && (op.estilo === "capa" || op.estilo === "relogio") ? op.estilo : "noite";
+  let fundo = apoio && (op.fundo === "app" || op.fundo === "proprio") ? op.fundo : "tema";
+  const foto = fundo === "app" ? await carregarImg(lerLocal("compasso.fundo")) : fundo === "proprio" ? await carregarImg(lerLocal(CHAVE_RECAP_FUNDO) || lerLocal("compasso.fundo")) : null;
+  if (!foto) fundo = "tema";
+  const cor = fundo === "tema" ? "musica" : op.cor === "imagem" || op.cor === "harmonizar" ? op.cor : "musica";
+  const desf = Math.max(0, Math.min(24, Number.isFinite(+op.desfoque) ? +op.desfoque : cfg.fundoBlur || 6));
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), css = getComputedStyle(document.documentElement), v = (k) => css.getPropertyValue(k).trim();
+  const display = v("--display") || "system-ui, sans-serif", corpo = v("--body") || "system-ui, sans-serif";
+  /* sempre escuro: nos temas claros o fundo é escurecido com a cor do texto do tema e o destaque clareado */
+  const t = temaAtual(), tEsc = { ...t, fundo: escuro(t) ? t.fundo : "#110E18" }, corCss = (k, r) => { const x = paraRgb(v(k)); return x ? hex(x) : r; };
+  const base = escuro(t) ? t.fundo : misturar(t.texto, "#000000", 0.35), acc0 = corCss("--accent", t.destaque), acc = escuro(t) ? acc0 : misturar(acc0, "#FFFFFF", 0.45);
+  const acc2 = corCss("--accent2", t.secundaria), bri = corCss("--brilho", brilhoDe(t));
+  const top = R.fx[0] && R.fx[0].x, capaImg = top ? await capaBitmap(top) : null;
+  const [m1, m2] = await coresDaMusica(top, tEsc), [c1, c2] = foto && cor === "imagem" ? corDaImagem(foto) : [m1, m2];
+  const clarao = (x, y, r, k, a) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, k); gr.addColorStop(1, "transparent"); c.globalAlpha = a; c.fillStyle = gr; c.fillRect(0, 0, W, H); c.globalAlpha = 1; };
+  const degrade = (k1, k2) => { const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, k1); gr.addColorStop(1, k2); c.fillStyle = gr; c.fillRect(0, 0, W, H); };
+  // ---- fundo ----
+  c.fillStyle = estilo === "relogio" && fundo === "tema" ? misturar(base, "#000000", 0.25) : base; c.fillRect(0, 0, W, H);
+  if (fundo !== "tema") {
+    desenharDesfocado(c, cor === "harmonizar" ? harmonizar(foto, m1, m2) : foto, W, H, desf * 3); // o desfoque do app é em pixels de tela; a imagem é ~3× maior
+    if (cor === "musica") { c.globalAlpha = 0.62; degrade(misturar(m2, "#000000", 0.35), misturar(m2, "#000000", 0.8)); c.globalAlpha = 1; clarao(160, -120, 1000, m1, 0.5); }
+    else if (cor === "imagem") { c.globalAlpha = 0.5; degrade("#000000", "#000000"); c.globalAlpha = 1; clarao(160, -120, 1000, c1, 0.35); }
+    c.globalAlpha = 0.7; degrade("rgba(0,0,0,0)", "rgba(0,0,0,.85)"); c.globalAlpha = 1; // o pé escuro deixa o texto sempre legível
+  } else if (estilo === "capa") {
+    clarao(200, 160, 900, m1, 0.75); clarao(W - 40, 640, 760, acc2, 0.45); clarao(300, H - 200, 900, m2, 0.6);
+  } else if (estilo === "relogio") clarao(W / 2, 880, 900, m1, 0.22);
+  else { clarao(160, -120, 1100, bri, 0.85); clarao(W + 80, 420, 760, acc2, 0.22); clarao(W * 0.5, H + 200, 900, acc, 0.28); }
+  const destaque = fundo === "tema" && estilo === "noite" ? acc : c1;
+  // ---- ajudantes de texto ----
+  const corta = (txt, fonte, max) => { c.font = fonte; let s = String(txt); if (c.measureText(s).width <= max) return s; while (s.length > 1 && c.measureText(s + "…").width > max) s = s.slice(0, -1); return s + "…"; };
+  const texto = (txt, x, y, fonte, k = "#fff", max = W - 160, alin = "left") => { c.font = fonte; c.fillStyle = k; c.textAlign = alin; c.fillText(corta(txt, fonte, max), x, y); c.textAlign = "left"; };
+  const vidro = (x, y, w, h) => { c.save(); c.fillStyle = "rgba(255,255,255,.08)"; c.strokeStyle = "rgba(255,255,255,.16)"; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 36) : c.rect(x, y, w, h); c.fill(); c.stroke(); c.restore(); };
+  const capaRedonda = (cx, cy, r) => {
+    c.save(); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.closePath();
+    if (capaImg) { c.clip(); const [sx, sy, sw, sh] = recorte(capaImg, 2 * r, 2 * r); c.drawImage(capaImg, sx, sy, sw, sh, cx - r, cy - r, 2 * r, 2 * r); }
+    else { c.fillStyle = misturar(c2, "#000000", 0.2); c.fill(); texto("♪", cx, cy + r * 0.28, `700 ${Math.round(r * 0.8)}px ${display}`, "rgba(255,255,255,.85)", 2 * r, "center"); }
+    c.restore();
+  };
+  const titulo = perfil.nome ? T("O ano de {0}", perfil.nome) : T("Meu ano em música");
+  const X = 80;
+  if (estilo === "noite") {
+    let y = 150;
+    texto(`OROLON · RECAP ${R.ano}`, X, y, `700 34px ${corpo}`, destaque, W - 2 * X - 270);
+    y += 90; texto(titulo, X, y, `700 64px ${display}`, "#fff", W - 2 * X - 270);
+    if (top) { // capa da música do ano no canto, onde antes ficava o mostrador
+      c.save(); c.beginPath(); c.roundRect ? c.roundRect(W - X - 240, 70, 240, 240, 32) : c.rect(W - X - 240, 70, 240, 240); c.closePath(); c.clip();
+      if (capaImg) { const [sx, sy, sw, sh] = recorte(capaImg, 240, 240); c.drawImage(capaImg, sx, sy, sw, sh, W - X - 240, 70, 240, 240); }
+      else { c.fillStyle = misturar(c2, "#000000", 0.2); c.fillRect(W - X - 240, 70, 240, 240); texto("♪", W - X - 150, 290, `700 200px ${display}`, "rgba(255,255,255,.85)", 300, "center"); }
+      c.restore();
+    }
+    y += 230; texto(fmtTempo(R.totalAno), X, y, `800 190px ${display}`);
+    y += 70; texto(T("de música em {0}", plural(R.diasAno.length, "dia", "dias")), X, y, `500 44px ${corpo}`, "rgba(255,255,255,.88)");
+    const bloco = (rot, val, sub) => {
+      vidro(X - 36, y + 50, W - 2 * X + 72, sub ? 232 : 180);
+      y += 120; texto(rot.toUpperCase(), X, y, `700 30px ${corpo}`, destaque);
+      y += 70; texto(val, X, y, `700 62px ${display}`);
+      if (sub) { y += 52; texto(sub, X, y, `500 38px ${corpo}`, "rgba(255,255,255,.85)"); }
+    };
+    if (R.fx[0]) bloco(T("Música do ano"), R.fx[0].x.t, R.fx[0].x.a);
+    if (R.art[0]) bloco(T("Artista do ano"), R.art[0].n, fmtTempo(R.art[0].s));
+    if (R.mesTop) bloco(T("Mês mais musical"), R.nomeMes(+R.mesTop[0]), fmtTempo(R.mesTop[1]));
+    if (R.fx.length > 1) {
+      y += 120; texto("TOP 5", X, y, `700 30px ${corpo}`, "rgba(255,255,255,.7)");
+      R.fx.slice(0, 5).forEach((r, i) => { y += 66; texto(`${i + 1}`, X, y, `800 44px ${display}`, "rgba(255,255,255,.65)"); texto(`${r.x.t} · ${r.x.a}`, X + 70, y, `600 42px ${corpo}`, "#fff", W - 230); });
+    }
+  } else if (estilo === "capa") {
+    // o ano grande, vazado, atrás de tudo
+    let tam = 420; c.font = `700 ${tam}px ${display}`; const larg = c.measureText(String(R.ano)).width; if (larg > W - 40) { tam = Math.floor(tam * (W - 40) / larg); }
+    c.font = `700 ${tam}px ${display}`; c.lineWidth = 7; c.strokeStyle = "rgba(255,255,255,.85)"; c.textAlign = "center"; c.strokeText(String(R.ano), W / 2, 60 + tam * 0.8); c.textAlign = "left";
+    c.save(); c.beginPath(); c.arc(W / 2, 860, 352, 0, Math.PI * 2); c.lineWidth = 26; c.strokeStyle = "rgba(255,255,255,.35)"; c.stroke(); c.restore();
+    capaRedonda(W / 2, 860, 340);
+    texto(T("Música do ano"), W / 2, 1330, `700 34px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center");
+    if (top) { texto(top.t, W / 2, 1420, `700 70px ${display}`, "#fff", W - 160, "center"); texto(top.a, W / 2, 1490, `500 44px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center"); }
+    texto(fmtTempo(R.totalAno), W * 0.3, 1680, `800 96px ${display}`, "#fff", W * 0.4, "center");
+    texto(T("ouvidas"), W * 0.3, 1740, `600 32px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
+    texto(String(R.diasAno.length), W * 0.7, 1680, `800 96px ${display}`, "#fff", W * 0.4, "center");
+    texto(R.diasAno.length === 1 ? T("dia") : T("dias"), W * 0.7, 1740, `600 32px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
+  } else {
+    texto(`RECAP ${R.ano}`, W / 2, 170, `700 34px ${corpo}`, destaque, W - 160, "center");
+    texto(titulo, W / 2, 260, `700 62px ${display}`, "#fff", W - 160, "center");
+    const cx = W / 2, cy = 860, horas = Math.floor(R.totalAno / 3600);
+    c.save(); c.translate(cx, cy); c.lineCap = "round";
+    for (let i = 0; i < 60; i++) { c.strokeStyle = i % 5 ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.85)"; c.lineWidth = i % 5 ? 5 : 10; c.beginPath(); c.moveTo(0, -(i % 5 ? 395 : 380)); c.lineTo(0, -425); c.stroke(); c.rotate(Math.PI / 30); }
+    c.rotate(((horas % 12) / 12) * Math.PI * 2 + 0.7); c.strokeStyle = destaque; c.lineWidth = 16; c.beginPath(); c.moveTo(0, -330); c.lineTo(0, -440); c.stroke();
+    c.restore();
+    capaRedonda(cx, cy, 320);
+    texto(fmtTempo(R.totalAno), W / 2, 1460, `800 150px ${display}`, destaque, W - 160, "center");
+    texto(T("o ponteiro deu {0}", plural(horas, "volta", "voltas")), W / 2, 1530, `600 36px ${corpo}`, "rgba(255,255,255,.8)", W - 160, "center");
+    R.art.slice(0, 3).forEach((a, i) => texto(`${i + 1}  ${a.n}`, X + i * ((W - 2 * X) / 3), 1680, `600 38px ${corpo}`, "#fff", (W - 2 * X) / 3 - 20));
+  }
+  texto("Orolon Player", X, H - 90, `700 34px ${display}`, "rgba(255,255,255,.8)", W / 2);
+  if (estilo !== "noite") texto(`Recap ${R.ano}`, W - X, H - 90, `600 30px ${corpo}`, "rgba(255,255,255,.7)", W / 2, "right");
+  return new Promise((ok) => cv.toBlob((b) => ok({ blob: b, ano: R.ano }), "image/png"));
+}
+
+/* ---- o painel do cartão (última tela da sequência) ---- */
+function iniciarEscolhas() { RO.estilo = "noite"; RO.fundo = apoioAtivo() && temFundo() ? "app" : "tema"; RO.cor = "musica"; RO.desfoque = Number.isFinite(cfg.fundoBlur) ? cfg.fundoBlur : 6; }
+function opcoesCartao() {
+  if (!apoioAtivo()) return "";
+  const comFoto = RO.fundo !== "tema";
+  const fundos = [["tema", T("Tema")]].concat(temFundo() ? [["app", T("Imagem do app")]] : []).concat([["proprio", temFundoRecap() ? T("Imagem do Recap") : T("Escolher outra…")]]);
+  const cores = [["musica", T("Música do ano")], ["imagem", T("Da imagem")], ["harmonizar", T("Harmonizar")]];
+  return `<div class="rs-opcoes">
+    <p class="rs-rot">${T("Estilo")}</p>${chipsDe([["noite", "Noite Orologia"], ["capa", T("Capa viva")], ["relogio", T("Relógio")]], RO.estilo, "data-rest")}
+    <p class="rs-rot">${T("Fundo")}</p>${chipsDe(fundos, RO.fundo, "data-rfundo")}
+    ${RO.fundo === "proprio" ? `<button class="btn ghost sm" data-rtrocar>${T("Trocar imagem")}</button>` : ""}
+    <p class="rs-rot">${T("Cor")}</p><div class="chips" role="group">${cores.map(([k, n]) => `<button data-rcor="${k}" aria-pressed="${RO.cor === k}" class="${RO.cor === k ? "on" : ""}"${!comFoto && k !== "musica" ? " disabled" : ""}>${n}</button>`).join("")}</div>
+    ${comFoto ? `<label class="rs-rot" for="rs-desf">${T("Desfoque")}</label><input type="range" id="rs-desf" min="0" max="24" step="1" value="${RO.desfoque}">` : ""}
+  </div>`;
+}
+function painelCartao(R) {
+  return `<p class="rs-fino">${T("Seu cartão de {0}", R.ano)}</p><img class="rs-previa" alt="${T("Imagem do seu Recap {0}", R.ano)}">${opcoesCartao()}
+    <div class="btns rs-botoes"><button class="btn" data-rshare>${T("Compartilhar")}</button><button class="btn ghost" data-rbaixar>${T("Baixar imagem")}</button></div>
+    <button class="btn ghost" data-rplaylist>${ico("plus", 18)}${T("Criar playlist do ano")}</button>
+    <p class="rs-fino rs-nota">${T("A imagem é criada aqui no aparelho. Ela só sai dele se você compartilhar.")}</p>`;
+}
+let cartaoAtual = null, cartaoVez = 0, cartaoEspera = null;
 async function prepararCartao(sec) {
+  sec = sec || ($("recap-st") && $("recap-st").querySelector('[data-tela="cartao"]'));
   if (!sec) return;
-  const ano = RS.ano, { blob } = await desenharRecap({ ano });
-  if (!blob || !emRecap() || RS.ano !== ano) return;
+  const vez = ++cartaoVez, ano = RS.ano, op = { ...RO };
+  const { blob } = await desenharRecap({ ano, ...op });
+  if (!blob || vez !== cartaoVez || !emRecap() || RS.ano !== ano) return; // uma escolha mais nova já está desenhando
   if (cartaoAtual) URL.revokeObjectURL(cartaoAtual.url);
-  cartaoAtual = { blob, ano, url: URL.createObjectURL(blob) };
+  cartaoAtual = { blob, ano, op, url: URL.createObjectURL(blob) };
   const img = sec.querySelector(".rs-previa"); if (img) img.src = cartaoAtual.url;
 }
+function redesenharOpcoes() {
+  const sec = $("recap-st") && $("recap-st").querySelector('[data-tela="cartao"]'), o = sec && sec.querySelector(".rs-opcoes");
+  if (o) o.outerHTML = opcoesCartao();
+  prepararCartao(sec);
+}
 async function cliqueCartao(e) {
+  const est = e.target.closest("[data-rest]"), fun = e.target.closest("[data-rfundo]"), cor = e.target.closest("[data-rcor]");
+  if (est) { RO.estilo = est.dataset.rest; return redesenharOpcoes(); }
+  if (fun) {
+    if (fun.dataset.rfundo === "proprio" && !temFundoRecap()) return escolherFundoRecap();
+    RO.fundo = fun.dataset.rfundo; if (RO.fundo === "tema") RO.cor = "musica"; return redesenharOpcoes();
+  }
+  if (e.target.closest("[data-rtrocar]")) return escolherFundoRecap();
+  if (cor && !cor.disabled) { RO.cor = cor.dataset.rcor; return redesenharOpcoes(); }
   if (!cartaoAtual) return;
   const nome = `recap-${cartaoAtual.ano}.png`;
   if (e.target.closest("[data-rshare]")) {
@@ -174,7 +360,12 @@ async function cliqueCartao(e) {
   }
   if (e.target.closest("[data-rbaixar]")) baixar(cartaoAtual.blob, nome);
 }
-function mudancaCartao() { /* Task 5 */ }
+function mudancaCartao(e) {
+  if (e.target.id !== "rs-desf") return;
+  RO.desfoque = +e.target.value;
+  clearTimeout(cartaoEspera); cartaoEspera = setTimeout(() => prepararCartao(), 250); // arrastando: desenha quando para
+}
+function escolherFundoRecap() { /* Task 6 */ }
 
 /* ===================== Playlist do ano ===================== */
 /* "Meu {ano}": as mais ouvidas do ano por tempo, até 50, na ordem do ranking. Se já existe uma com esse nome, pergunta e troca as músicas.

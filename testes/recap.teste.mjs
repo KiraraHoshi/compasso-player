@@ -15,6 +15,16 @@ const semear = (porAno) => {
   }
 };
 
+/* textos que o cartão escreve no canvas (fillText e strokeText) */
+const textosDoCartao = (op) => {
+  const ditos = [], P = CanvasRenderingContext2D.prototype, f = P.fillText, st = P.strokeText;
+  P.fillText = function (t, ...r) { ditos.push(String(t)); return f.call(this, t, ...r); };
+  P.strokeText = function (t, ...r) { ditos.push(String(t)); return st.call(this, t, ...r); };
+  return desenharRecap(op).then((r) => { P.fillText = f; P.strokeText = st; return { textos: ditos.join(" | "), ok: !!(r && r.blob) }; });
+};
+/* uma imagem de fundo pequena, vermelha com um círculo claro, guardada como a do app */
+const fundoDeTeste = () => { const c = document.createElement("canvas"); c.width = 120; c.height = 200; const g = c.getContext("2d"); g.fillStyle = "#c23b55"; g.fillRect(0, 0, 120, 200); g.fillStyle = "#f3eef2"; g.beginPath(); g.arc(40, 110, 30, 0, 7); g.fill(); localStorage.setItem("compasso.fundo", c.toDataURL("image/jpeg", 0.9)); };
+
 export default [
   {
     nome: "ano do Recap: em janeiro mostra o ano que passou; depois, o ano corrente",
@@ -109,6 +119,55 @@ export default [
       await new Promise((r) => setTimeout(r, 400)); // a folha sobe em 0,25 s
       const z = await p.avaliar(() => { const b = document.querySelector("#sheet [data-sim]").getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest("[data-sim]") !== null; });
       assert.equal(z, true, "o botão da pergunta está por cima da sequência");
+    },
+  },
+  {
+    nome: "cartão sem apoio: só a prévia e os botões, e a imagem sai sempre no Noite Orologia",
+    rodar: async (p) => {
+      await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); RECAP.tempo = 60000; abrirRecap(2026); RS.ir(RS.telas.length - 1); }, semear.toString());
+      await p.esperar(() => !!(document.querySelector('#recap-st [data-tela="cartao"] .rs-previa') || {}).src, 4000);
+      const painel = await p.avaliar(() => document.querySelector('#recap-st [data-tela="cartao"]').textContent);
+      assert.doesNotMatch(painel, /apoio|Capa viva|Relógio|Supporter/i);
+      assert.equal(await p.avaliar(() => document.querySelectorAll("#recap-st [data-rest], #recap-st [data-rfundo], #recap-st [data-rcor]").length), 0);
+      const r = await p.avaliar((tc) => eval("(" + tc + ")")({ ano: 2026, estilo: "relogio", fundo: "app" }), textosDoCartao.toString());
+      assert.ok(r.ok); assert.match(r.textos, /OROLON/); assert.doesNotMatch(r.textos, /voltas/, "sem apoio o estilo pedido é ignorado");
+    },
+  },
+  {
+    nome: "cartão com o teste do apoio: três estilos; Cor da imagem e Harmonizar só com foto de fundo",
+    antes: { "compasso.apoioTeste": "1" },
+    rodar: async (p) => {
+      await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); RECAP.tempo = 60000; abrirRecap(2026); RS.ir(RS.telas.length - 1); }, semear.toString());
+      await p.esperar(() => !!(document.querySelector('#recap-st [data-tela="cartao"] .rs-previa') || {}).src, 4000);
+      assert.deepEqual(await p.avaliar(() => [...document.querySelectorAll("#recap-st [data-rest]")].map((b) => b.dataset.rest)), ["noite", "capa", "relogio"]);
+      assert.deepEqual(await p.avaliar(() => [...document.querySelectorAll("#recap-st [data-rcor]")].map((b) => b.dataset.rcor + ":" + b.disabled)), ["musica:false", "imagem:true", "harmonizar:true"], "sem foto, só a cor da música");
+      const tc = textosDoCartao.toString();
+      const capa = await p.avaliar((tc) => eval("(" + tc + ")")({ ano: 2026, estilo: "capa" }), tc);
+      assert.ok(capa.ok); assert.match(capa.textos, /2026/); assert.match(capa.textos, /Música do ano/);
+      const rel = await p.avaliar((tc) => eval("(" + tc + ")")({ ano: 2026, estilo: "relogio" }), tc);
+      assert.ok(rel.ok); assert.match(rel.textos, /voltas/);
+      await p.clicar('#recap-st [data-rest="relogio"]');
+      await p.esperar(() => cartaoAtual && cartaoAtual.op.estilo === "relogio", 4000);
+      // com foto de fundo, as cores ligam
+      await p.avaliar((fd) => { eval("(" + fd + ")")(); fecharRecap(); abrirRecap(2026); RS.ir(RS.telas.length - 1); }, fundoDeTeste.toString());
+      await p.esperar(() => !!document.querySelector('#recap-st [data-rfundo="app"]'), 3000);
+      await p.clicar('#recap-st [data-rfundo="app"]');
+      assert.deepEqual(await p.avaliar(() => [...document.querySelectorAll("#recap-st [data-rcor]")].map((b) => b.disabled)), [false, false, false]);
+    },
+  },
+  {
+    nome: "fundo com foto, cor da imagem e harmonizar saem; e saem também sem o desfoque do canvas (aparelho antigo)",
+    antes: { "compasso.apoioTeste": "1" },
+    rodar: async (p) => {
+      await p.avaliar((sem, fd) => { eval("(" + sem + ")")({ 2026: 5 }); eval("(" + fd + ")")(); }, semear.toString(), fundoDeTeste.toString());
+      const tc = textosDoCartao.toString();
+      for (const op of [{ estilo: "capa", fundo: "app", cor: "harmonizar", desfoque: 8 }, { estilo: "noite", fundo: "app", cor: "imagem", desfoque: 0 }, { estilo: "relogio", fundo: "app", cor: "musica", desfoque: 24 }]) {
+        const r = await p.avaliar((tc, op) => eval("(" + tc + ")")({ ano: 2026, ...op }), tc, op);
+        assert.ok(r.ok, "não saiu: " + JSON.stringify(op));
+      }
+      const semFiltro = await p.avaliar((tc) => { delete CanvasRenderingContext2D.prototype.filter; return eval("(" + tc + ")")({ ano: 2026, estilo: "capa", fundo: "app", cor: "musica", desfoque: 10 }); }, tc);
+      assert.ok(semFiltro.ok, "sem ctx.filter a imagem não saiu");
+      assert.equal(await p.avaliar(() => blobCapa(dadosRecap(2026).fx[0].x)), null, "a música do ano de exemplo não tem capa: o cartão saiu mesmo assim");
     },
   },
 ];

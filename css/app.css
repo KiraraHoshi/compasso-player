@@ -641,3 +641,12 @@ nav button[data-v="temas"]{display:none}
 .rs-botoes{justify-content:center}
 
 body[data-recap] #scrim{z-index:41}body[data-recap] .sheet{z-index:42}body[data-recap] #toast{z-index:43}
+
+.rs-opcoes{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left}
+.rs-rot{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7);margin:6px 0 0}
+.rs-opcoes .chips button{color:#fff;border-color:rgba(255,255,255,.3)}
+.rs-opcoes .chips button.on{background:#fff;color:#14111F;border-color:#fff}
+.rs-opcoes .chips button:disabled{opacity:.4}
+.rs-opcoes input[type=range]{width:100%}
+.rs-nota{font-size:12px;max-width:340px}
+.rs-tela[data-tela="cartao"] .rs-previa{width:min(56%,240px);flex:none}

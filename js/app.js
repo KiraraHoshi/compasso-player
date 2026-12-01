@@ -3153,65 +3153,7 @@ function editarPerfil() {
 /* abrirRecap (a sequência de stories) está em js/recap.js desde a 1.27 */
 
 
-/* ===================== Recap como imagem ===================== */
-/* dadosRecap (com o ano) foi para js/recap.js na 1.27 */
-function desenharRecap(op = {}) {
-  const R = dadosRecap(op.ano), W = 1080, H = 1920, cv = document.createElement("canvas");
-  cv.width = W; cv.height = H;
-  const c = cv.getContext("2d"), css = getComputedStyle(document.documentElement);
-  const v = (k) => css.getPropertyValue(k).trim();
-  const display = v("--display") || "system-ui, sans-serif", corpo = v("--body") || "system-ui, sans-serif";
-  /* 1.26.8: o card no visual Noite Orologia — fundo do tema com o clarão do brilho, mostrador de relógio como marca e blocos de vidro.
-     Sempre escuro (fica bonito em qualquer rede social): nos temas claros o fundo é escurecido com a cor do texto do tema. */
-  const t = temaAtual(), fundo = escuro(t) ? t.fundo : misturar(t.texto, "#000000", 0.35), cor = (k, r) => { const x = paraRgb(v(k)); return x ? hex(x) : r; }, acc0 = cor("--accent", t.destaque), acc = escuro(t) ? acc0 : misturar(acc0, "#FFFFFF", 0.45), acc2 = cor("--accent2", t.secundaria), bri = cor("--brilho", brilhoDe(t)); // no tema claro o destaque é escuro demais para o fundo escuro do card
-  c.fillStyle = fundo; c.fillRect(0, 0, W, H);
-  const clarao = (x, y, r, cor, a) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, cor); gr.addColorStop(1, "transparent"); c.globalAlpha = a; c.fillStyle = gr; c.fillRect(0, 0, W, H); c.globalAlpha = 1; };
-  clarao(160, -120, 1100, bri, 0.85); clarao(W + 80, 420, 760, acc2, 0.22); clarao(W * 0.5, H + 200, 900, acc, 0.28);
-  // mostrador de relógio de fundo, a marca do Orolon
-  c.save(); c.translate(W - 190, 330); c.strokeStyle = "rgba(255,255,255,.16)"; c.lineCap = "round";
-  for (let i = 0; i < 60; i++) { c.lineWidth = i % 5 ? 5 : 9; c.beginPath(); c.moveTo(0, -(i % 5 ? 230 : 210)); c.lineTo(0, -250); c.stroke(); c.rotate(Math.PI / 30); }
-  c.strokeStyle = acc; c.lineWidth = 10; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -170); c.stroke(); c.rotate(Math.PI * 0.62); c.lineWidth = 14; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -120); c.stroke();
-  c.restore();
-  const vidro = (x, y, w, h) => { c.save(); c.fillStyle = "rgba(255,255,255,.07)"; c.strokeStyle = "rgba(255,255,255,.14)"; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 36) : c.rect(x, y, w, h); c.fill(); c.stroke(); c.restore(); };
-  const corta = (txt, fonte, max) => { c.font = fonte; let t = String(txt); if (c.measureText(t).width <= max) return t; while (t.length > 1 && c.measureText(t + "…").width > max) t = t.slice(0, -1); return t + "…"; };
-  const texto = (txt, x, y, fonte, cor = "#fff", max = W - 160) => { c.font = fonte; c.fillStyle = cor; c.fillText(corta(txt, fonte, max), x, y); };
-  const X = 80; let y = 150;
-  texto(`OROLON · RECAP ${R.ano}`, X, y, `700 34px ${corpo}`, acc);
-  y += 90; texto(perfil.nome ? T("O ano de {0}", perfil.nome) : T("Meu ano em música"), X, y, `700 64px ${display}`);
-  y += 230; texto(fmtTempo(R.totalAno), X, y, `800 190px ${display}`);
-  y += 70; texto(T("de música em {0}", plural(R.diasAno.length, "dia", "dias")), X, y, `500 44px ${corpo}`, "rgba(255,255,255,.88)");
-  const bloco = (rot, val, sub) => {
-    vidro(X - 36, y + 50, W - 2 * X + 72, sub ? 232 : 180);
-    y += 120; texto(rot.toUpperCase(), X, y, `700 30px ${corpo}`, acc);
-    y += 70; texto(val, X, y, `700 62px ${display}`);
-    if (sub) { y += 52; texto(sub, X, y, `500 38px ${corpo}`, "rgba(255,255,255,.85)"); }
-  };
-  if (R.fx[0]) bloco(T("Música do ano"), R.fx[0].x.t, R.fx[0].x.a);
-  if (R.art[0]) bloco(T("Artista do ano"), R.art[0].n, fmtTempo(R.art[0].s));
-  if (R.mesTop) bloco(T("Mês mais musical"), R.nomeMes(+R.mesTop[0]), fmtTempo(R.mesTop[1]));
-  if (R.fx.length > 1) {
-    y += 120; texto("TOP 5", X, y, `700 30px ${corpo}`, "rgba(255,255,255,.7)");
-    R.fx.slice(0, 5).forEach((r, i) => { y += 66; texto(`${i + 1}`, X, y, `800 44px ${display}`, "rgba(255,255,255,.65)"); texto(`${r.x.t} · ${r.x.a}`, X + 70, y, `600 42px ${corpo}`, "#fff", W - 230); });
-  }
-  texto("Orolon Player", X, H - 90, `700 34px ${display}`, "rgba(255,255,255,.8)");
-  return new Promise((ok) => cv.toBlob((b) => ok({ blob: b, ano: R.ano }), "image/png"));
-}
-async function imagemRecap() {
-  toast(T("Criando a imagem…"));
-  const { blob, ano } = await desenharRecap();
-  if (!blob) return toast(T("Não deu para criar a imagem"));
-  const url = URL.createObjectURL(blob), nome = `recap-${ano}.png`, arquivo = new File([blob], nome, { type: "image/png" });
-  const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [arquivo] }));
-  abrirFolha({
-    titulo: T("Seu Recap em imagem"),
-    html: `<img class="recap-img" src="${url}" alt="${T("Imagem do seu Recap {0}", ano)}"><div class="btns">${podeCompartilhar ? `<button class="btn" data-rshare>${T("Compartilhar")}</button>` : ""}<button class="btn ${podeCompartilhar ? "ghost" : ""}" data-rbaixar>${T("Baixar imagem")}</button></div>
-      <p class="note">${T("A imagem é criada aqui no aparelho. Ela só sai dele se você compartilhar.")}</p>`,
-    async clique(e) {
-      if (e.target.closest("[data-rshare]")) { try { await navigator.share({ files: [arquivo], title: T("Meu {0} em música", ano) }); } catch (err) { /* cancelado */ } }
-      if (e.target.closest("[data-rbaixar]")) baixar(blob, nome);
-    },
-  });
-}
+/* O cartão do Recap (desenharRecap) e o painel dele estão em js/recap.js desde a 1.27 */
 function baixar(blob, nome) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = nome;
