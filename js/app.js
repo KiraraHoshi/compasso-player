@@ -795,9 +795,13 @@ let saidaEra = null, atrasoViz = null, anD = null, binsD = null;
 let volNo = null, els = [], ganhos = [], elAtivo = 0, trocando = null, eraIn, eraNos = [], ruido = null, comp = null, ondas, efeitosNos = [];
 function usarEl(i) { elAtivo = i; el = els[i]; ganhoEl = ganhos[i]; }
 const VELS = [0.75, 1, 1.25, 1.5, 2];
+/* 1.28: com um modo Edit ligado (js/modos.js, que carrega depois deste arquivo) a velocidade e o tom seguem o modo, sem gravar em cfg */
+const receitaModoSegura = () => (typeof receitaModo === "function" ? receitaModo() : null);
+const velEfetiva = () => { const m = receitaModoSegura(); return m ? m.vel : +cfg.vel || 1; };
 function aplicarVel() {
-  els.forEach((a) => { a.defaultPlaybackRate = a.playbackRate = cfg.vel || 1; });
-  const b = $("b-vel"); if (b) { b.textContent = decimal(String(cfg.vel || 1)) + "×"; b.classList.toggle("act", (cfg.vel || 1) !== 1); b.setAttribute("aria-label", T("Velocidade {0}×. Toque para mudar", decimal(String(cfg.vel || 1)))); }
+  const v = velEfetiva(), tom = !receitaModoSegura(); // no modo o tom acompanha a velocidade, como nas edits
+  els.forEach((a) => { a.defaultPlaybackRate = a.playbackRate = v; a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = tom; });
+  const b = $("b-vel"); if (b) { b.textContent = decimal(String(v)) + "×"; b.classList.toggle("act", v !== 1); b.setAttribute("aria-label", T("Velocidade {0}×. Toque para mudar", decimal(String(v)))); }
 }
 function cancelarTroca() { if (trocando) { clearTimeout(trocando.t); trocando.sai.pause(); trocando = null; } }
 function prepararAudio() {
@@ -1414,8 +1418,8 @@ function quadro(ts) {
       if (seg !== ultimoSeg) {
         ultimoSeg = seg; $("cur").textContent = fmt(p);
         $("mini").style.setProperty("--prog", (fr * 100).toFixed(1) + "%");
-        if (MS && x.d > 0) nat(() => MS.setPositionState({ duration: x.d, position: Math.min(p, x.d), playbackRate: x.demo ? 1 : cfg.vel || 1 }));
-        if (sessao && sessao.setPositionState && x.d > 0) try { sessao.setPositionState({ duration: x.d, position: Math.min(p, x.d), playbackRate: x.demo ? 1 : cfg.vel || 1 }); } catch (e) { /* ignora */ }
+        if (MS && x.d > 0) nat(() => MS.setPositionState({ duration: x.d, position: Math.min(p, x.d), playbackRate: x.demo ? 1 : velEfetiva() }));
+        if (sessao && sessao.setPositionState && x.d > 0) try { sessao.setPositionState({ duration: x.d, position: Math.min(p, x.d), playbackRate: x.demo ? 1 : velEfetiva() }); } catch (e) { /* ignora */ }
         if (playing && Date.now() - ultimaSessao > 5000) salvarSessao();
         const ag = document.getElementById("agulha"); if (ag) ag.setAttribute("transform", `translate(${(30 + fr * 140).toFixed(1)} 0)`);
       }
@@ -4486,6 +4490,7 @@ $("b-menos10").addEventListener("click", () => buscarSeg(posAtual() - 10));
 $("b-mais10").addEventListener("click", () => buscarSeg(posAtual() + 10));
 $("b-menos10").innerHTML = ico("menos10", 24); $("b-mais10").innerHTML = ico("mais10", 24);
 $("b-vel").addEventListener("click", () => {
+  if (receitaModoSegura()) return confirmar(T("Velocidade do modo Edit"), T("A velocidade segue o modo Edit."), T("Desligar modo"), () => escolherModo("")); // 1.28: o modo manda; cfg.vel fica como está
   cfg.vel = VELS[(VELS.indexOf(+cfg.vel || 1) + 1) % VELS.length]; salvarCfg(); aplicarVel();
   const x = cur(); toast(x && x.demo ? T("Velocidade {0}×. As músicas de exemplo tocam sempre em 1×", decimal(String(cfg.vel))) : T("Velocidade {0}×", decimal(String(cfg.vel))));
   if ($("app").dataset.view === "temas") renderTemas();

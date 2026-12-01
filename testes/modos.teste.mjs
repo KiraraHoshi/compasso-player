@@ -43,4 +43,53 @@ export default [
       assert.deepEqual(r.proto, ["", ""]);
     },
   },
+  {
+    nome: "modos: velocidade e tom do modo nos dois tocadores (também depois de trocar de música); desligar devolve os da pessoa sem mexer em cfg.vel",
+    antes: APOIO,
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        prepararAudio(); cfg.vel = 1.25; aplicarVel();
+        const ver = () => els.map((a) => [a.playbackRate, a.defaultPlaybackRate, a.preservesPitch]);
+        escolherModo("slowed"); const ligado = ver(), velGuardada = cfg.vel;
+        els[1].src = "audio/inexistente.mp3"; els[1].load(); await new Promise((r) => setTimeout(r, 50)); // a próxima música carrega no outro tocador
+        const depoisTroca = [els[1].playbackRate, els[1].preservesPitch];
+        const ef = velEfetiva();
+        escolherModo(""); const desligado = ver();
+        return { ligado, velGuardada, depoisTroca, ef, desligado, botao: document.getElementById("b-vel").textContent };
+      });
+      assert.deepEqual(r.ligado, [[0.8, 0.8, false], [0.8, 0.8, false]], "os dois tocadores a 0,8 e com o tom mudando");
+      assert.equal(r.velGuardada, 1.25, "o modo não grava a velocidade dele em cfg.vel");
+      assert.deepEqual(r.depoisTroca, [0.8, false], "o tocador que recebe a próxima música continua no modo");
+      assert.equal(r.ef, 0.8);
+      assert.deepEqual(r.desligado, [[1.25, 1.25, true], [1.25, 1.25, true]], "desligado: a velocidade da pessoa e o tom mantido");
+      assert.match(r.botao, /1,25|1\.25/);
+    },
+  },
+  {
+    nome: "modos: com modo ligado o botão de velocidade não muda cfg.vel e oferece desligar o modo",
+    antes: APOIO,
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        prepararAudio(); cfg.vel = 1; aplicarVel(); escolherModo("nightcore");
+        const rot = document.getElementById("b-vel").textContent;
+        document.getElementById("b-vel").click();
+        const vel = cfg.vel, folha = document.getElementById("sheet-b").textContent;
+        return { rot, vel, folha };
+      });
+      assert.match(r.rot, /1,25|1\.25/, "o botão mostra a velocidade do modo");
+      assert.equal(r.vel, 1, "cfg.vel não muda");
+      assert.match(r.folha, /segue o modo Edit/);
+      await p.clicar("#sheet-b .btn:not(.ghost)");
+      assert.equal(await p.avaliar(() => [modoAtual(), els[0].playbackRate].join("|")), "|1");
+    },
+  },
+  {
+    nome: "modos: a sessão de mídia recebe a velocidade do modo (os dois setPositionState usam velEfetiva)",
+    node: true,
+    rodar: async () => {
+      const { readFileSync } = await import("node:fs");
+      const fonte = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+      assert.equal((fonte.match(/playbackRate: x\.demo \? 1 : velEfetiva\(\)/g) || []).length, 2);
+    },
+  },
 ];
