@@ -86,7 +86,7 @@ O Orolon já tem o que os players grátis conhecidos têm, e mais os mostradores
 1. ✅ **Ficha da Play, prints (`loja/pt`, `loja/en`), artes e declarações** (1.26.1), e o app no teste fechado (1.26.4).
 2. **Passar pelo teste fechado:** 12 testadores por 14 dias seguidos, depois o pedido de produção.
 3. **Prints do README** com os mostradores novos (o texto já está em dia).
-4. **Pacote "Apoiador"** (compra única, só cosmético; em revisão desde 20/11/2026, o Jo-ah vai pensar em planos só de apoio): LED refinado como opção, temas e ícones extras. Só depois de o app estar na loja.
+4. **Pacote "Apoiador"** (só cosmético; **mensal ou vitalício**, decidido em 01/12/2026): LED refinado como opção, temas e ícones extras. Só depois de o app estar na loja.
 5. **Só no Android:** widgets e Android Auto.
 6. **Efeitos extras de som** (lista abaixo) e os pequenos acertos adiados das revisões.
 
@@ -119,9 +119,9 @@ Cassete e Rádio continuam fora da lista: são desenhos parados que não reagem 
 
 ## Pacote pago: visuais do mostrador (ideia)
 
-Os visuais de hoje (Relógio, Vinil, Aura, Espectro, Anel, Neon, Barras e LED) continuam grátis. Os modelos novos podem entrar num pacote pago, com compra única e offline. Exemplos: galáxia de partículas, túnel, anel duplo, chuva de luz e visuais por época.
+Os visuais de hoje (Relógio, Vinil, Aura, Espectro, Anel, Neon, Barras e LED) continuam grátis. Os modelos novos podem entrar no apoio (mensal ou vitalício), funcionando offline. Exemplos: galáxia de partículas, túnel, anel duplo, chuva de luz e visuais por época.
 
-## Pacote pago: épocas (compra única)
+## Pacote pago: épocas (no apoio)
 
 Cada época muda o visual e o som juntos. Tudo funciona offline, com o processamento de áudio do próprio aparelho.
 
