@@ -253,11 +253,11 @@ async function desenharRecap(op = {}) {
     clarao(200, 160, 900, m1, 0.75); clarao(W - 40, 640, 760, acc2, 0.45); clarao(300, H - 200, 900, m2, 0.6);
   } else if (estilo === "relogio") clarao(W / 2, 880, 900, m1, 0.22);
   else { clarao(160, -120, 1100, bri, 0.85); clarao(W + 80, 420, 760, acc2, 0.22); clarao(W * 0.5, H + 200, 900, acc, 0.28); }
-  const destaque = fundo === "tema" && estilo === "noite" ? acc : c1;
+  const destaque = fundo === "tema" && estilo === "noite" ? acc : fundo === "tema" ? c1 : misturar(c1, "#FFFFFF", 0.35); // sobre foto, clareado para não sumir
   // ---- ajudantes de texto ----
   const corta = (txt, fonte, max) => { c.font = fonte; let s = String(txt); if (c.measureText(s).width <= max) return s; while (s.length > 1 && c.measureText(s + "…").width > max) s = s.slice(0, -1); return s + "…"; };
   const texto = (txt, x, y, fonte, k = "#fff", max = W - 160, alin = "left") => { c.font = fonte; c.fillStyle = k; c.textAlign = alin; c.fillText(corta(txt, fonte, max), x, y); c.textAlign = "left"; };
-  const vidro = (x, y, w, h) => { c.save(); c.fillStyle = "rgba(255,255,255,.08)"; c.strokeStyle = "rgba(255,255,255,.16)"; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 36) : c.rect(x, y, w, h); c.fill(); c.stroke(); c.restore(); };
+  const vidro = (x, y, w, h) => { c.save(); c.fillStyle = fundo === "tema" ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.38)"; /* sobre foto, vidro escuro: o texto não some num ponto claro */ c.strokeStyle = "rgba(255,255,255,.16)"; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 36) : c.rect(x, y, w, h); c.fill(); c.stroke(); c.restore(); };
   const capaRedonda = (cx, cy, r) => {
     c.save(); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.closePath();
     if (capaImg) { c.clip(); const [sx, sy, sw, sh] = recorte(capaImg, 2 * r, 2 * r); c.drawImage(capaImg, sx, sy, sw, sh, cx - r, cy - r, 2 * r, 2 * r); }
@@ -266,6 +266,30 @@ async function desenharRecap(op = {}) {
   };
   const titulo = perfil.nome ? T("O ano de {0}", perfil.nome) : T("Meu ano em música");
   const X = 80;
+  const dias = plural(R.diasAno.length, "dia", "dias");
+  /* parte de baixo da Capa viva e do Relógio (1.27.1): artista e mês lado a lado, depois o top 5, como no Noite */
+  const resto = (y0) => {
+    const lw = (W - 2 * X - 24) / 2;
+    const tile = (x, rot, val, sub) => {
+      vidro(x, y0, lw, 160);
+      texto(rot.toUpperCase(), x + 32, y0 + 50, `700 26px ${corpo}`, destaque, lw - 64);
+      texto(val, x + 32, y0 + 104, `700 46px ${display}`, "#fff", lw - 64);
+      if (sub) texto(sub, x + 32, y0 + 140, `500 28px ${corpo}`, "rgba(255,255,255,.8)", lw - 64);
+    };
+    if (R.art[0]) tile(X, T("Artista do ano"), R.art[0].n, fmtTempo(R.art[0].s));
+    if (R.mesTop) tile(X + lw + 24, T("Mês mais musical"), R.nomeMes(+R.mesTop[0]), fmtTempo(R.mesTop[1]));
+    if (R.fx.length > 1) {
+      let y = y0 + 225; texto("TOP 5", X, y, `700 28px ${corpo}`, "rgba(255,255,255,.7)");
+      R.fx.slice(0, 5).forEach((r, i) => { y += 52; texto(`${i + 1}`, X, y, `800 38px ${display}`, "rgba(255,255,255,.65)"); texto(`${r.x.t} · ${r.x.a}`, X + 60, y, `600 36px ${corpo}`, "#fff", W - 2 * X - 60); });
+    }
+  };
+  /* faixa de vidro com a música do ano (Relógio) */
+  const musicaDoAno = (y0) => {
+    if (!top) return;
+    vidro(X, y0, W - 2 * X, 120);
+    texto(T("Música do ano").toUpperCase(), X + 32, y0 + 45, `700 26px ${corpo}`, destaque, W - 2 * X - 64);
+    texto(`${top.t} · ${top.a}`, X + 32, y0 + 96, `700 40px ${display}`, "#fff", W - 2 * X - 64);
+  };
   if (estilo === "noite") {
     let y = 150;
     texto(`OROLON · RECAP ${R.ano}`, X, y, `700 34px ${corpo}`, destaque, W - 2 * X - 270);
@@ -293,28 +317,30 @@ async function desenharRecap(op = {}) {
     }
   } else if (estilo === "capa") {
     // o ano grande, vazado, atrás de tudo
-    let tam = 420; c.font = `700 ${tam}px ${display}`; const larg = c.measureText(String(R.ano)).width; if (larg > W - 40) { tam = Math.floor(tam * (W - 40) / larg); }
+    let tam = 360; c.font = `700 ${tam}px ${display}`; const larg = c.measureText(String(R.ano)).width; if (larg > W - 40) { tam = Math.floor(tam * (W - 40) / larg); }
     c.font = `700 ${tam}px ${display}`; c.lineWidth = 7; c.strokeStyle = "rgba(255,255,255,.85)"; c.textAlign = "center"; c.strokeText(String(R.ano), W / 2, 60 + tam * 0.8); c.textAlign = "left";
-    c.save(); c.beginPath(); c.arc(W / 2, 860, 352, 0, Math.PI * 2); c.lineWidth = 26; c.strokeStyle = "rgba(255,255,255,.35)"; c.stroke(); c.restore();
-    capaRedonda(W / 2, 860, 340);
-    if (top) texto(T("Música do ano"), W / 2, 1330, `700 34px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center");
-    if (top) { texto(top.t, W / 2, 1420, `700 70px ${display}`, "#fff", W - 160, "center"); texto(top.a, W / 2, 1490, `500 44px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center"); }
-    texto(fmtTempo(R.totalAno), W * 0.3, 1680, `800 96px ${display}`, "#fff", W * 0.4, "center");
-    texto(T("ouvidas"), W * 0.3, 1740, `600 32px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
-    texto(String(R.diasAno.length), W * 0.7, 1680, `800 96px ${display}`, "#fff", W * 0.4, "center");
-    texto(R.diasAno.length === 1 ? T("dia") : T("dias"), W * 0.7, 1740, `600 32px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
+    c.save(); c.beginPath(); c.arc(W / 2, 640, 262, 0, Math.PI * 2); c.lineWidth = 22; c.strokeStyle = "rgba(255,255,255,.35)"; c.stroke(); c.restore();
+    capaRedonda(W / 2, 640, 250);
+    if (top) texto(T("Música do ano"), W / 2, 965, `700 30px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center");
+    if (top) { texto(top.t, W / 2, 1035, `700 62px ${display}`, "#fff", W - 160, "center"); texto(top.a, W / 2, 1088, `500 38px ${corpo}`, "rgba(255,255,255,.85)", W - 160, "center"); }
+    texto(fmtTempo(R.totalAno), W * 0.3, 1185, `800 80px ${display}`, "#fff", W * 0.4, "center");
+    texto(T("ouvidas"), W * 0.3, 1232, `600 30px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
+    texto(dias, W * 0.7, 1185, `800 80px ${display}`, "#fff", W * 0.4, "center");
+    texto(T("de música"), W * 0.7, 1232, `600 30px ${corpo}`, "rgba(255,255,255,.75)", W * 0.4, "center");
+    resto(1270);
   } else {
-    texto(`RECAP ${R.ano}`, W / 2, 170, `700 34px ${corpo}`, destaque, W - 160, "center");
-    texto(titulo, W / 2, 260, `700 62px ${display}`, "#fff", W - 160, "center");
-    const cx = W / 2, cy = 860, horas = Math.floor(R.totalAno / 3600);
+    texto(`RECAP ${R.ano}`, W / 2, 150, `700 34px ${corpo}`, destaque, W - 160, "center");
+    texto(titulo, W / 2, 235, `700 62px ${display}`, "#fff", W - 160, "center");
+    const cx = W / 2, cy = 610, horas = Math.floor(R.totalAno / 3600);
     c.save(); c.translate(cx, cy); c.lineCap = "round";
-    for (let i = 0; i < 60; i++) { c.strokeStyle = i % 5 ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.85)"; c.lineWidth = i % 5 ? 5 : 10; c.beginPath(); c.moveTo(0, -(i % 5 ? 395 : 380)); c.lineTo(0, -425); c.stroke(); c.rotate(Math.PI / 30); }
-    c.rotate(((horas % 12) / 12) * Math.PI * 2 + 0.7); c.strokeStyle = destaque; c.lineWidth = 16; c.beginPath(); c.moveTo(0, -330); c.lineTo(0, -440); c.stroke();
+    for (let i = 0; i < 60; i++) { c.strokeStyle = i % 5 ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.85)"; c.lineWidth = i % 5 ? 4 : 9; c.beginPath(); c.moveTo(0, -(i % 5 ? 312 : 298)); c.lineTo(0, -338); c.stroke(); c.rotate(Math.PI / 30); }
+    c.rotate(((horas % 12) / 12) * Math.PI * 2 + 0.7); c.strokeStyle = destaque; c.lineWidth = 14; c.beginPath(); c.moveTo(0, -262); c.lineTo(0, -350); c.stroke();
     c.restore();
-    capaRedonda(cx, cy, 320);
-    texto(fmtTempo(R.totalAno), W / 2, 1460, `800 150px ${display}`, destaque, W - 160, "center");
-    if (horas >= 1) texto(T("o ponteiro deu {0}", plural(horas, "volta", "voltas")), W / 2, 1530, `600 36px ${corpo}`, "rgba(255,255,255,.8)", W - 160, "center");
-    R.art.slice(0, 3).forEach((a, i) => texto(`${i + 1}  ${a.n}`, X + i * ((W - 2 * X) / 3), 1680, `600 38px ${corpo}`, "#fff", (W - 2 * X) / 3 - 20));
+    capaRedonda(cx, cy, 250);
+    texto(fmtTempo(R.totalAno), W / 2, 1040, `800 120px ${display}`, destaque, W - 160, "center");
+    texto(horas >= 1 ? `${T("o ponteiro deu {0}", plural(horas, "volta", "voltas"))} · ${dias}` : T("de música em {0}", dias), W / 2, 1095, `600 34px ${corpo}`, "rgba(255,255,255,.8)", W - 160, "center");
+    musicaDoAno(1130);
+    resto(1275);
   }
   texto("Orolon Player", X, H - 90, `700 34px ${display}`, "rgba(255,255,255,.8)", W / 2);
   if (estilo !== "noite") texto(`Recap ${R.ano}`, W - X, H - 90, `600 30px ${corpo}`, "rgba(255,255,255,.7)", W / 2, "right");

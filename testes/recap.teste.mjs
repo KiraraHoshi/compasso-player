@@ -156,6 +156,21 @@ export default [
     },
   },
   {
+    nome: "1.27.1: Capa viva e Relógio trazem as mesmas informações do Noite (música, artista, mês, top 5, dias)",
+    antes: { "compasso.apoioTeste": "1" },
+    rodar: async (p) => {
+      const tc = textosDoCartao.toString();
+      const esperado = await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); const R = dadosRecap(2026); return { art: R.art[0].n, quinta: R.fx[4] && R.fx[4].x.t, mes: R.nomeMes(+R.mesTop[0]) }; }, semear.toString());
+      assert.ok(esperado.quinta, "o semeado tem pelo menos 5 músicas");
+      for (const estilo of ["noite", "capa", "relogio"]) {
+        const r = await p.avaliar((tc, estilo) => eval("(" + tc + ")")({ ano: 2026, estilo }), tc, estilo);
+        assert.ok(r.ok, estilo);
+        for (const k of ["Música do ano", "Artista do ano", "Mês mais musical", "TOP 5", esperado.art, esperado.mes, esperado.quinta.slice(0, 6)]) assert.ok(r.textos.toLowerCase().includes(k.toLowerCase()), `${estilo}: falta "${k}"`);
+        assert.match(r.textos, /10 dias/, `${estilo}: falta o número de dias`);
+      }
+    },
+  },
+  {
     nome: "fundo com foto, cor da imagem e harmonizar saem; e saem também sem o desfoque do canvas (aparelho antigo)",
     antes: { "compasso.apoioTeste": "1" },
     rodar: async (p) => {

@@ -18,7 +18,7 @@ const EN = {
  "Criar outra": "Create another",
  "Desfazer": "Undo",
  "Não deu para guardar a imagem: o espaço do app está cheio": "Couldn't save the image: the app's storage is full",
- "ouvidas": "listened",
+ "ouvidas": "listened", "de música": "of music",
  "o ponteiro deu {0}": "the hand went around {0}",
  "Tema": "Theme",
  "Imagem do app": "App image",
