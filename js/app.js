@@ -1969,7 +1969,7 @@ function cardTema(t) {
   const sel = t.id === cfg.tema, v = t.fixo ? { ...t, ...(cfg.ajustes[t.id] || {}) } : t;
   return `<div class="th${sel ? " sel" : ""}"><button class="tp o-mini" style="flex-direction:column;align-items:stretch;gap:2px" data-tema="${t.id}" aria-pressed="${sel}">
     ${miniaturaTema(v)}
-    <span class="t clip">${esc(t.nome)}</span><span class="sub">${t.fixo ? T("Grátis") : T("Seu tema")}</span></button>
+    <span class="t clip">${esc(t.nome)}</span><span class="sub">${t.fixo ? (escuro(v) ? T("Escuro") : T("Claro")) : T("Seu tema")}</span></button>
     ${t.fixo ? "" : `<button class="edit" data-editar="${t.id}" aria-label="${T("Editar {0}", esc(t.nome))}">${T("Editar")}</button>`}</div>`;
 }
 /* "Cores do visual seguem a capa": nos estilos da Aura com cores próprias (Phonk, Lo-fi, Anos 80) a escolha é separada (cfg.auraCorCapa) e começa desligada, para o estilo manter a cara dele */
@@ -4421,7 +4421,7 @@ function acaoSel(a) {
 }
 
 /* ===================== Boas-vindas, instalação e sobre ===================== */
-const VERSAO = "1.26.10";
+const VERSAO = "1.26.11";
 /* De onde vêm as versões novas: a versão da Google Play atualiza pela loja (e não pode mandar baixar APK de fora);
    o APK de teste aponta para o GitHub; o site só avisa quais botões abrem o navegador. */
 function notaAtualizacao(nativo, loja) {

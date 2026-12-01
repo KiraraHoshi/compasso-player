@@ -6,6 +6,15 @@ const IDS = ["escuro", "claro", "g-brasa", "g-entardecer", "g-folha", "g-mare", 
 
 export default [
   {
+    // 1.26.11: tudo é grátis; o cartão do tema de fábrica diz se ele é escuro ou claro (como no Caixinhas), não "Grátis"
+    nome: "cartão do tema de fábrica diz Escuro ou Claro, nunca Grátis",
+    rodar: async (p) => {
+      const subs = await p.avaliar(() => todosTemas().map((t) => [t.id, escuro(t), (new DOMParser().parseFromString(cardTema(t), "text/html").querySelector(".sub") || {}).textContent]));
+      for (const [id, esc, sub] of subs) assert.equal(sub, esc ? "Escuro" : "Claro", id);
+      assert.ok(!(await p.avaliar(() => todosTemas().map(cardTema).join(""))).includes("Grátis"));
+    },
+  },
+  {
     nome: "14 temas de fábrica, com os ids do Caixinhas",
     rodar: async (p) => {
       assert.equal(await p.avaliar(() => meusTemas.length), 0);
