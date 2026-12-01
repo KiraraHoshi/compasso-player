@@ -331,7 +331,7 @@ async function desenharRecap(op = {}) {
   } else {
     texto(`RECAP ${R.ano}`, W / 2, 150, `700 34px ${corpo}`, destaque, W - 160, "center");
     texto(titulo, W / 2, 235, `700 62px ${display}`, "#fff", W - 160, "center");
-    const cx = W / 2, cy = 610, horas = Math.floor(R.totalAno / 3600);
+    const cx = W / 2, cy = 598, horas = Math.floor(R.totalAno / 3600);
     c.save(); c.translate(cx, cy); c.lineCap = "round";
     for (let i = 0; i < 60; i++) { c.strokeStyle = i % 5 ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.85)"; c.lineWidth = i % 5 ? 4 : 9; c.beginPath(); c.moveTo(0, -(i % 5 ? 312 : 298)); c.lineTo(0, -338); c.stroke(); c.rotate(Math.PI / 30); }
     c.rotate(((horas % 12) / 12) * Math.PI * 2 + 0.7); c.strokeStyle = destaque; c.lineWidth = 14; c.beginPath(); c.moveTo(0, -262); c.lineTo(0, -350); c.stroke();
