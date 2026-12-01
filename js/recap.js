@@ -82,6 +82,7 @@ function abrirRecap(ano = anoRecapPadrao()) {
     ligarSequencia(el);
   }
   if (!emRecap()) RS.foco = document.activeElement;
+  document.body.dataset.recap = "1";
   RS.ano = ano; RS.R = R; RS.telas = recapTelas(R); RS.pausa = false; RS.segurou = false;
   const anos = anosRecap();
   el.setAttribute("aria-label", T("Seu {0} em música", ano));
@@ -99,7 +100,7 @@ function abrirRecap(ano = anoRecapPadrao()) {
 function fecharRecap() {
   const el = $("recap-st"); if (!el) return;
   clearTimeout(RS.timer); clearTimeout(RS.seg); RS.timer = null; RS.seg = null; RS.pausa = false;
-  el.hidden = true; el.innerHTML = "";
+  el.hidden = true; el.innerHTML = ""; delete document.body.dataset.recap;
   if (RS.foco && RS.foco.isConnected) RS.foco.focus();
 }
 function agendarTela() {
@@ -176,4 +177,16 @@ async function cliqueCartao(e) {
 function mudancaCartao() { /* Task 5 */ }
 
 /* ===================== Playlist do ano ===================== */
-function criarPlaylistDoAno() { /* Task 4 */ }
+/* "Meu {ano}": as mais ouvidas do ano por tempo, até 50, na ordem do ranking. Se já existe uma com esse nome, pergunta e troca as músicas.
+   Reconhece só pelo nome (sem campo novo, o backup não muda); se a pessoa renomeou, cria outra. */
+const RECAP_PLAYLIST_MAX = 50;
+function criarPlaylistDoAno(ano = anoRecapPadrao()) {
+  const ids = rankFaixas("s", ano).slice(0, RECAP_PLAYLIST_MAX).map((r) => r.x.id);
+  if (!ids.length) return toast(T("Ainda não tem música deste ano para a playlist"));
+  clearTimeout(RS.timer); RS.timer = null; // a sequência espera a pessoa
+  const nome = T("Meu {0}", ano), ja = pls.find((p) => !p.auto && p.nome === nome);
+  if (!ja) { novaPlaylist(nome, ids); return toast(T("Playlist \"{0}\" criada com {1}", nome, plural(ids.length, "música", "músicas"))); }
+  confirmar(T("Atualizar \"{0}\"?", nome), T("A playlist já existe. As músicas dela serão trocadas pelas mais ouvidas do ano até agora."), T("Atualizar"), () => {
+    ja.ids = ids; salvarPl(ja); renderPl(); toast(T("Playlist \"{0}\" atualizada", nome));
+  });
+}

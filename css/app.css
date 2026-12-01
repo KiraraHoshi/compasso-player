@@ -639,3 +639,5 @@ nav button[data-v="temas"]{display:none}
 .rs .btn.ghost{color:#fff;border-color:rgba(255,255,255,.35)}
 .rs-previa{width:min(70%,300px);aspect-ratio:9/16;border-radius:16px;background:rgba(255,255,255,.08);box-shadow:0 16px 40px -16px rgba(0,0,0,.7);object-fit:cover}
 .rs-botoes{justify-content:center}
+
+body[data-recap] #scrim{z-index:41}body[data-recap] .sheet{z-index:42}body[data-recap] #toast{z-index:43}

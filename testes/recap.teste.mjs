@@ -79,4 +79,36 @@ export default [
       assert.match(await p.avaliar(() => document.getElementById("sheet").textContent), /ouça mais um pouco/i);
     },
   },
+  {
+    nome: "playlist do ano: as mais ouvidas na ordem, no máximo 50; a segunda vez pergunta e atualiza sem duplicar",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        // 60 músicas com tempo decrescente em 2026
+        stats = { fx: {}, dias: { "2026-03-01": 99999 }, desde: 1 };
+        for (let i = 0; i < 60; i++) { const x = { id: "z" + i, t: "Música " + i, a: "Artista", d: 200, sig: "z" + i }; faixas.push(x); porId.set(x.id, x); stats.fx[x.id] = { n: 1, s: 1000 - i, u: 1, y: { 2026: 1000 - i } }; }
+        criarPlaylistDoAno(2026);
+        const p = pls.filter((q) => q.nome === "Meu 2026");
+        return { n: p.length, ids: p[0] && p[0].ids.join(","), esperado: rankFaixas("s", 2026).slice(0, 50).map((q) => q.x.id).join(","), tam: p[0] && p[0].ids.length };
+      });
+      assert.equal(r.n, 1); assert.equal(r.tam, 50); assert.equal(r.ids, r.esperado);
+      await p.avaliar(() => { stats.fx.z59.y[2026] = 5000; criarPlaylistDoAno(2026); });
+      await p.esperar(() => !!document.querySelector("#sheet [data-sim]"), 1500);
+      await p.clicar("#sheet [data-sim]");
+      const d = await p.avaliar(() => { const q = pls.filter((x) => x.nome === "Meu 2026"); return [q.length, q[0].ids[0], q[0].ids.length]; });
+      assert.deepEqual(d, [1, "z59", 50], "atualizou a mesma playlist com o ranking de agora");
+      assert.equal(await p.avaliar(() => { criarPlaylistDoAno(2019); return pls.some((x) => x.nome === "Meu 2019"); }), false, "ano sem música não cria playlist");
+    },
+  },
+  {
+    nome: "playlist do ano dentro da sequência: a pergunta aparece por cima do Recap",
+    rodar: async (p) => {
+      await p.avaliar((sem) => { eval("(" + sem + ")")({ 2026: 5 }); RECAP.tempo = 60000; abrirRecap(2026); RS.ir(RS.telas.findIndex((t) => t.id === "top")); }, semear.toString());
+      await p.clicar('#recap-st [data-tela="top"] [data-rplaylist]');
+      await p.clicar('#recap-st [data-tela="top"] [data-rplaylist]');
+      await p.esperar(() => !!document.querySelector("#sheet [data-sim]"), 1500);
+      await new Promise((r) => setTimeout(r, 400)); // a folha sobe em 0,25 s
+      const z = await p.avaliar(() => { const b = document.querySelector("#sheet [data-sim]").getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest("[data-sim]") !== null; });
+      assert.equal(z, true, "o botão da pergunta está por cima da sequência");
+    },
+  },
 ];

@@ -10,6 +10,13 @@ let LANG = (function () {
 })();
 document.documentElement.lang = LANG === "en" ? "en" : "pt-BR";
 const EN = {
+ "Ainda não tem música deste ano para a playlist": "No music from this year for the playlist yet",
+ "Meu {0}": "My {0}",
+ "Playlist \"{0}\" criada com {1}": "Playlist \"{0}\" created with {1}",
+ "Atualizar \"{0}\"?": "Update \"{0}\"?",
+ "A playlist já existe. As músicas dela serão trocadas pelas mais ouvidas do ano até agora.": "This playlist already exists. Its songs will be replaced by the year's most played so far.",
+ "Atualizar": "Update",
+ "Playlist \"{0}\" atualizada": "Playlist \"{0}\" updated",
  "em música": "in music",
  "Uma música marcou o seu ano…": "One song defined your year…",
  "Seu artista do ano": "Your artist of the year",
