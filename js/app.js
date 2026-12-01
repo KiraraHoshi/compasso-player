@@ -2975,7 +2975,7 @@ function renderVoce() {
     <div class="tiles"><div class="tile"><b>${fmtTempoCurto(total)}</b><span class="sub">${T("de escuta")}</span></div><div class="tile"><b>${plays}</b><span class="sub">${plays === 1 ? T("reprodução") : T("reproduções")}</span></div><div class="tile"><b>${diasOuvindo}</b><span class="sub">${diasOuvindo === 1 ? T("dia ouvindo") : T("dias ouvindo")}</span></div></div>
     <div class="card stack"><div class="row"><h2 class="grow">${T("Últimos 7 dias")}</h2><span class="sub">${fmtTempo(dias.reduce((s, d) => s + d.s, 0))}</span></div>
       <div class="bars" role="img" aria-label="${T("Minutos ouvidos por dia nos últimos 7 dias")}">${dias.map((d, i) => `<div class="${i === 6 ? "hoje" : ""}"><em>${d.s >= 60 ? Math.round(d.s / 60) : ""}</em><i style="height:${Math.max(3, (d.s / maxDia) * 100).toFixed(1)}%"></i><span>${i === 6 ? T("hoje") : d.d.toLocaleDateString(LOCALE(), { weekday: "short" }).replace(".", "")}</span></div>`).join("")}</div></div>
-    <button class="recap-btn" data-recap><span class="grow"><span class="t">${T("Seu {0} em música", new Date().getFullYear())}</span><span class="sub">${T("Seu resumo do ano, guardado só neste aparelho")}</span></span>${ico("next", 20)}</button>
+    <button class="recap-btn" data-recap><span class="grow"><span class="t">${T("Seu {0} em música", typeof anoRecapPadrao === "function" ? anoRecapPadrao() : new Date().getFullYear())}</span><span class="sub">${T("Seu resumo do ano, guardado só neste aparelho")}</span></span>${ico("next", 20)}</button>
     <div class="stack"><p class="sec-t">${T("Mais ouvidas")}</p>${top.length ? `<div class="list">${top.map((r, i) => linhaFaixa(r.x, { num: i + 1, sub: (x) => `${x.a} · ${plural(r.n, "vez", "vezes")} · ${fmtTempo(r.s)}` })).join("")}</div>` : vazio(T("Ouça algumas músicas e as suas preferidas aparecem aqui."))}</div>
     ${arts.length ? `<div class="stack"><p class="sec-t">${T("Artistas mais ouvidos")}</p><div class="list">${arts.map((a) => `<div class="track"><button class="tp" data-art="${esc(a.n)}">${a.capa ? `<span class="thumb round" style="background:${fundoDe(a.capa)}">${a.capa.cover ? "" : inicial(a.n)}</span>` : ""}<span class="grow"><span class="t clip">${esc(a.n)}</span><span class="sub">${fmtTempo(a.s)}</span></span></button></div>`).join("")}</div></div>` : ""}
     <p class="note">${T("As estatísticas ficam só neste aparelho. Uma música conta como reproduzida depois de 30 segundos (ou metade, se for curta).")}</p>
@@ -3150,35 +3150,13 @@ function editarPerfil() {
     },
   });
 }
-function abrirRecap() {
-  const ano = new Date().getFullYear(), pre = ano + "-";
-  const diasAno = Object.entries(stats.dias).filter(([d]) => d.startsWith(pre));
-  const totalAno = diasAno.reduce((s, [, v]) => s + v, 0);
-  const meses = {}; diasAno.forEach(([d, v]) => { const m = +d.slice(5, 7); meses[m] = (meses[m] || 0) + v; });
-  const mesTop = Object.entries(meses).sort((a, b) => b[1] - a[1])[0];
-  const diaTop = diasAno.slice().sort((a, b) => b[1] - a[1])[0];
-  const fx = rankFaixas("s", ano), art = rankArtistas(ano);
-  const nomeMes = (m) => new Date(ano, m - 1, 1).toLocaleDateString(LOCALE(), { month: "long" });
-  const bloco = (rot, val, extra = "") => `<div class="recap"><span class="sub">${rot}</span><b>${val}</b>${extra ? `<span>${extra}</span>` : ""}</div>`;
-  abrirFolha({
-    titulo: T("Seu {0} em música", ano),
-    clique(e) { if (e.target.closest("[data-recapimg]")) imagemRecap(); },
-    html: totalAno < 60 ? vazio(T("Ainda não tem música suficiente para o Recap deste ano. Ouça mais um pouco e volte aqui.")) :
-      `<div class="stack">${bloco(T("Você ouviu"), fmtTempo(totalAno), T("em {0}", plural(diasAno.length, "dia", "dias")))}
-      ${fx[0] ? bloco(T("Música do ano"), esc(fx[0].x.t), `${esc(fx[0].x.a)} · ${fmtTempo(fx[0].s)}`) : ""}
-      ${art[0] ? bloco(T("Artista do ano"), esc(art[0].n), fmtTempo(art[0].s)) : ""}
-      ${mesTop ? bloco(T("Mês que você mais ouviu"), nomeMes(+mesTop[0]), fmtTempo(mesTop[1])) : ""}
-      ${diaTop ? bloco(T("Dia mais musical"), new Date(diaTop[0] + "T12:00").toLocaleDateString(LOCALE(), { day: "numeric", month: "long" }), fmtTempo(diaTop[1])) : ""}
-      <button class="btn" data-recapimg>${ico("image", 18)}${T("Criar imagem para compartilhar")}</button>
-      ${fx.length > 1 ? `<p class="sec-t">${T("Top 5 do ano")}</p><div class="list">${fx.slice(0, 5).map((r, i) => `<div class="track"><span class="idx">${i + 1}</span>${capa(r.x)}<span class="grow"><span class="t clip">${esc(r.x.t)}</span><span class="sub clip">${esc(r.x.a)} · ${fmtTempo(r.s)}</span></span></div>`).join("")}</div>` : ""}</div>`,
-  });
-}
+/* abrirRecap (a sequência de stories) está em js/recap.js desde a 1.27 */
 
 
 /* ===================== Recap como imagem ===================== */
 /* dadosRecap (com o ano) foi para js/recap.js na 1.27 */
-function desenharRecap() {
-  const R = dadosRecap(), W = 1080, H = 1920, cv = document.createElement("canvas");
+function desenharRecap(op = {}) {
+  const R = dadosRecap(op.ano), W = 1080, H = 1920, cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
   const c = cv.getContext("2d"), css = getComputedStyle(document.documentElement);
   const v = (k) => css.getPropertyValue(k).trim();
@@ -4580,6 +4558,7 @@ document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }
 /* Botão voltar do Android: desfaz um passo de cada vez, como nos outros apps; na tela inicial, só minimiza (a música continua) */
 function voltarUmPasso() {
   if (folha) { fecharFolha(); return true; }
+  if (typeof emRecap === "function" && emRecap()) { fecharRecap(); return true; } // 1.27: a sequência do Recap
   if (emCarro()) { fecharCarro(); return true; }
   if (emPalco()) { alternarPalco(false); return true; }
   if (modoLetra && APP.dataset.view === "tocando") { $("b-letra").click(); return true; }
@@ -4600,6 +4579,7 @@ document.addEventListener("keydown", (e) => {
   if (esc) { // um passo de cada vez, como o botão voltar do celular; a tecla não segue adiante (no Android um Esc não tratado vira outro "voltar")
     const campo = tag === "TEXTAREA" || (tag === "INPUT" && !["range", "checkbox", "radio", "button"].includes(alvo.type));
     if (folha) { e.preventDefault(); return fecharFolha(); }
+    if (typeof emRecap === "function" && emRecap()) { e.preventDefault(); return fecharRecap(); }
     if (emCarro()) { e.preventDefault(); return fecharCarro(); }
     if (emPalco()) { e.preventDefault(); return alternarPalco(false); }
     if (campo) { e.preventDefault(); return alvo.blur(); } // primeiro sai do campo de texto

@@ -10,6 +10,17 @@ let LANG = (function () {
 })();
 document.documentElement.lang = LANG === "en" ? "en" : "pt-BR";
 const EN = {
+ "em música": "in music",
+ "Uma música marcou o seu ano…": "One song defined your year…",
+ "Seu artista do ano": "Your artist of the year",
+ "Seu mês mais musical": "Your most musical month",
+ "E o dia mais musical: {0}, {1}": "And the most musical day: {0}, {1}",
+ "Seu top 5": "Your top 5",
+ "Criar playlist do ano": "Create the year's playlist",
+ "Ano do Recap": "Recap year",
+ "Tela anterior": "Previous screen",
+ "Próxima tela": "Next screen",
+ "Seu cartão de {0}": "Your {0} card",
  "Modo de teste do apoio ligado": "Supporter test mode on",
  "Modo de teste do apoio desligado": "Supporter test mode off",
  "Escuro": "Dark",
