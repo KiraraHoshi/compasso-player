@@ -170,4 +170,28 @@ export default [
       assert.equal(await p.avaliar(() => blobCapa(dadosRecap(2026).fx[0].x)), null, "a música do ano de exemplo não tem capa: o cartão saiu mesmo assim");
     },
   },
+  {
+    nome: "imagem só do Recap: foto grande é reduzida (lado maior até 1080) e vira o fundo; armazenamento cheio avisa e não quebra",
+    antes: { "compasso.apoioTeste": "1" },
+    rodar: async (p) => {
+      const arquivo = () => new Promise((ok) => { const c = document.createElement("canvas"); c.width = 3000; c.height = 2000; const g = c.getContext("2d"); g.fillStyle = "#2a6"; g.fillRect(0, 0, 3000, 2000); c.toBlob((b) => ok(new File([b], "foto.jpg", { type: "image/jpeg" })), "image/jpeg", 0.8); });
+      const r = await p.avaliar(async (arq) => {
+        const file = await eval("(" + arq + ")")();
+        const ok = await guardarFundoRecap(file);
+        const url = localStorage.getItem("compasso.recapFundo"), img = new Image(); img.src = url; await img.decode();
+        return [ok, Math.max(img.width, img.height), RO.fundo, url.startsWith("data:image/jpeg")];
+      }, arquivo.toString());
+      assert.deepEqual(r, [true, 1080, "proprio", true]);
+      const cheio = await p.avaliar(async (arq) => {
+        localStorage.removeItem("compasso.recapFundo"); RO.fundo = "tema";
+        const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === "compasso.recapFundo") throw new Error("QuotaExceededError"); return orig.call(this, k, v); };
+        const ok = await guardarFundoRecap(await eval("(" + arq + ")")());
+        Storage.prototype.setItem = orig;
+        return [ok, RO.fundo, !!localStorage.getItem("compasso.recapFundo"), document.getElementById("toast").textContent];
+      }, arquivo.toString());
+      assert.equal(cheio[0], false); assert.equal(cheio[1], "tema"); assert.equal(cheio[2], false);
+      assert.match(cheio[3], /imagem/i);
+      assert.equal(await p.avaliar(() => JSON.stringify(gerarBackup()).includes("recapFundo")), false, "a imagem do Recap não entra no backup");
+    },
+  },
 ];

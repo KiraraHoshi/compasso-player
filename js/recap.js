@@ -365,7 +365,24 @@ function mudancaCartao(e) {
   RO.desfoque = +e.target.value;
   clearTimeout(cartaoEspera); cartaoEspera = setTimeout(() => prepararCartao(), 250); // arrastando: desenha quando para
 }
-function escolherFundoRecap() { /* Task 6 */ }
+/* Imagem só do Recap (apoio): reduzida (lado maior até 1080, JPEG) e guardada só neste aparelho, fora do backup, como a do fundo do app.
+   Se o armazenamento estiver cheio, avisa e o cartão continua com a imagem do app. */
+async function guardarFundoRecap(file) {
+  let bm = null; try { bm = await createImageBitmap(file); } catch (e) { toast(T("Não deu para abrir essa imagem")); return false; }
+  const k = Math.min(1, 1080 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas");
+  cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
+  cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height);
+  try { localStorage.setItem(CHAVE_RECAP_FUNDO, cv.toDataURL("image/jpeg", 0.82)); }
+  catch (e) { toast(T("Não deu para guardar a imagem: o espaço do app está cheio")); return false; }
+  RO.fundo = "proprio"; redesenharOpcoes();
+  return true;
+}
+function escolherFundoRecap() {
+  let inp = $("recap-file");
+  if (!inp) { inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "recap-file"; inp.hidden = true; document.body.appendChild(inp); }
+  inp.onchange = () => { const file = inp.files[0]; inp.value = ""; if (file) guardarFundoRecap(file); };
+  inp.click();
+}
 
 /* ===================== Playlist do ano ===================== */
 /* "Meu {ano}": as mais ouvidas do ano por tempo, até 50, na ordem do ranking. Se já existe uma com esse nome, pergunta e troca as músicas.

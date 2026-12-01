@@ -10,6 +10,7 @@ let LANG = (function () {
 })();
 document.documentElement.lang = LANG === "en" ? "en" : "pt-BR";
 const EN = {
+ "Não deu para guardar a imagem: o espaço do app está cheio": "Couldn't save the image: the app's storage is full",
  "ouvidas": "listened",
  "o ponteiro deu {0}": "the hand went around {0}",
  "Tema": "Theme",
