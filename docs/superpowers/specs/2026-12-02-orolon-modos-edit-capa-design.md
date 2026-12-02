@@ -76,3 +76,22 @@ Pedido final (02/12/2026): "manda assim mesmo como efeitos novos e faz eles func
 - Os mostradores próprios de cada modo (Eco, Brilho, Drift) do protótipo: os efeitos vão para a capa em vez de virar mostrador.
 - Os efeitos "Rastro" e "Memória" do protótipo.
 - A detecção de drop por partes da música, que ficou menos certeira.
+
+## Revisão independente (02/12/2026)
+- **Crítico, corrigido:** a capa desenhada no canvas não acompanhava a troca de música; no Phonk a capa velha ia por cima da nova a cada bumbo.
+- **Importantes, corrigidos (com teste que falhava antes):**
+  - o giro do Rebobinar acumulava voltas e desenrolava num borrão; agora para depois de 8 s de calma e volta pelo caminho curto;
+  - a camada de brilhos lia o tamanho da tela a cada quadro;
+  - o `saturate` ficava sobre a capa com o canvas animado; foi para o `.selo`;
+  - "Sem piscadas" ainda deixava as cores do Phonk clarearem e a vinheta pulsar.
+- **Pequenos, corrigidos:**
+  - vigiar o aparelho lento conta uma vez por quadro (`nQuadro`);
+  - "reduzir movimento" no CSS também com o modo;
+  - o backup aceita só `semPisca === true`;
+  - o drop é recriado só ao pausar ou trocar de música.
+- **Adiados:**
+  - num celular de tela 3×, a capa do Phonk fica um pouco borrada durante o golpe (o canvas é 256 px);
+  - no Vinil o canvas cobre o furo do rótulo;
+  - a camada `#fx-cv` fica montada mesmo no Slowed, que não a usa;
+  - sem imagem de capa, as cores do tema substituem o gradiente da faixa;
+  - conferir no aparelho se o selo do modo cobre o 12 do Relógio.

@@ -153,7 +153,9 @@ function formaMancha(g, x, y, r, f) {
 function desenharCapaModo(agora, cr) {
   const cv = document.getElementById("capa-fx"); if (!cv) return;
   MV.manchas = MV.manchas.filter((m) => agora - m.t < VIDA_TINTA);
-  const C = MV.capa, comTinta = MV.manchas.length > 0 && !!C.pb, comCr = cr > 0.03 && !!C.img;
+  const C = MV.capa, s = document.getElementById("selo"), atual = s ? s.style.background || "" : "";
+  if ((MV.manchas.length || cr > 0.03) && C.chave !== atual) prepararCapaModo(); // música nova: refaz a capa (a velha nunca vai por cima da nova)
+  const pronta = C.chave === atual, comTinta = pronta && MV.manchas.length > 0 && !!C.pb, comCr = pronta && cr > 0.03 && !!C.img;
   const fx = [comTinta ? "tinta" : "", comCr ? "cr" : ""].filter(Boolean).join(" ");
   if (!fx) { if (MV.fxCapa) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); MV.fxCapa = ""; delete cv.dataset.fx; } return; } // limpa uma vez e para
   const g = cv.getContext("2d"), L = LADO_FX; g.clearRect(0, 0, L, L);
@@ -180,7 +182,7 @@ function desenharCapaModo(agora, cr) {
 function rectModo(agora) { // onde está o mostrador na camada (lido no máximo 1 vez por segundo, só quando nasce algo)
   if (agora - MV.rectT < 1000 && MV.rect) return MV.rect;
   const cv = document.getElementById("fx-cv"), d = DIAL.getBoundingClientRect(), c = cv ? cv.getBoundingClientRect() : { left: 0, top: 0 };
-  MV.rect = { x: d.left - c.left, y: d.top - c.top, w: d.width, h: d.height }; MV.rectT = agora; return MV.rect;
+  MV.rect = { x: d.left - c.left, y: d.top - c.top, w: d.width, h: d.height, W: Math.round(c.width || 0), H: Math.round(c.height || 0) }; MV.rectT = agora; return MV.rect;
 }
 function novosBrilhos(agora, n) {
   const r = rectModo(agora);
@@ -200,7 +202,7 @@ function desenharTelaModo(agora) {
   const fx = [MV.brilhos.length ? "brilho" : "", MV.linhas.length ? "linhas" : ""].filter(Boolean).join(" ");
   if (!fx) { if (MV.fxTela) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); MV.fxTela = ""; delete cv.dataset.fx; } return; }
   if (fx !== MV.fxTela) { MV.fxTela = fx; cv.dataset.fx = fx; }
-  const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return; // camada escondida: só o estado
+  const { W, H } = rectModo(agora); if (!W || !H) return; // camada escondida: só o estado (tamanho lido no máximo 1 vez por segundo: nada de layout forçado por quadro)
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } // resolução 1×: traços finos não precisam de mais
   const g = cv.getContext("2d"); g.clearRect(0, 0, W, H);
   for (const b of MV.brilhos) { const p = (agora - b.t) / VIDA_BRILHO, a = Math.sin(p * Math.PI) * (0.55 + 0.25 * Math.sin(b.fase + agora / 160)), x = b.x, y = b.y - p * b.sobe, r = b.tam;
@@ -236,8 +238,11 @@ function passoModo(agora, fq, ativo, escrever = true) {
   if (!m || !MV.env) return;
   if (APP.dataset.letra === "1") return; // a letra aberta vence: o modo não escreve nada e as camadas saem pelo CSS (o som segue)
   const faixa = typeof queue !== "undefined" ? queue[qi] : null;
-  if (!ativo || faixa !== MV.faixa) { MV.faixa = faixa; MV.drop = criarDrop(); MV.dropRest = 0; } // pausa ou música nova: a calma de antes não conta para drop
-  if (ativo && !cfg.leve && typeof vigiarBrilho === "function") vigiarBrilho(fq); // aparelho lento: mesma proteção dos visuais (data-semfx)
+  if (faixa !== MV.faixa) { MV.giro = 0; MV.calmaT = 0; MV.rebob = false; }
+  if ((!ativo && MV.ativoAnt) || faixa !== MV.faixa) { MV.drop = criarDrop(); MV.dropRest = 0; } // pausa ou música nova: a calma de antes não conta para drop
+  if (!ativo && !MV.ativoAnt) MV.drop = MV.drop || criarDrop();
+  MV.faixa = faixa; MV.ativoAnt = ativo;
+  if (ativo && !cfg.leve && typeof vigiarBrilho === "function") vigiarBrilho(fq); // conta no máximo uma vez por quadro (o mostrador também vigia) // aparelho lento: mesma proteção dos visuais (data-semfx)
   const dt = fq * 16.667, leve = !!cfg.leve, semfx = APP.dataset.semfx === "1", k = ativo ? Math.max(0, Math.min(1.5, (+cfg.batF || 0.7) / 0.7)) : 0; // "força da batida" escala os golpes (0,7 = a receita)
   const b = ativo ? golpesQ.bumbo : 0, c = ativo ? golpesQ.caixa : 0;
   let golpe = b * k, drop = false;
@@ -248,12 +253,17 @@ function passoModo(agora, fq, ativo, escrever = true) {
   const respira = ativo && m.respira ? m.respira * Math.max(0, Math.min(1, graveEnv)) : 0;
   const z = e * m.golpe.zoom + respira, x = m.tremida ? e * m.tremida * MV.lado : 0;
   // Rebobinar (Slowed): na calma a capa gira para trás, cada vez mais rápido; no drop volta ao lugar de uma vez
-  if (m.rebobinar && ativo && MV.drop.emCalma(agora)) { MV.calmaT += dt; MV.giro -= dt * 0.05 * (0.4 + Math.min(1, MV.calmaT / 3000) * 2.2); }
-  else { MV.calmaT = 0; if (MV.giro) { MV.giro *= Math.exp(-dt / 120); if (Math.abs(MV.giro) < 0.5) MV.giro = 0; } }
+  const naCalma = !!m.rebobinar && ativo && MV.drop.emCalma(agora);
+  MV.calmaT = naCalma ? MV.calmaT + dt : 0;
+  if (naCalma && MV.calmaT < 8000) { MV.rebob = true; MV.giro -= dt * 0.05 * (0.4 + Math.min(1, MV.calmaT / 3000) * 2.2); } // calma longa demais (intro, música sem bumbo): para e endireita
+  else {
+    if (MV.rebob) { MV.rebob = false; MV.giro = ((MV.giro % 360) + 540) % 360 - 180; } // mesmo ângulo, no máximo meia volta: volta pelo caminho curto, sem borrão
+    if (MV.giro) { MV.giro *= Math.exp(-dt / 120); if (Math.abs(MV.giro) < 0.5) MV.giro = 0; }
+  }
   // efeitos desenhados: fora do modo leve e do aparelho lento; os da capa só onde a capa aparece
   const capaOk = !leve && !semfx && !SEM_CAPA.has(APP.dataset.visual), telaOk = !leve && !semfx;
   if (m.tinta && capaOk && ativo && (drop || (b >= 0.75 && agora - MV.ultTinta > 2200))) novaManchaModo(agora, drop);
-  const cr = capaOk && m.croma ? MV.cro.passo(Math.max(c * 0.45, b >= 0.5 ? 0.7 : 0) * k * m.croma, dt) : 0;
+  const cr = capaOk && m.croma && !cfg.semPisca ? MV.cro.passo(Math.max(c * 0.45, b >= 0.5 ? 0.7 : 0) * k * m.croma, dt) : 0;
   if (cr > 0.03 && !MV.capa.img) prepararCapaModo();
   if (telaOk && ativo) { if (m.brilhos && (c || drop)) novosBrilhos(agora, drop ? 6 : 2); if (m.linhas && (b >= 0.5 || drop)) novasLinhas(agora, drop ? 7 : 3); }
   // flash suave: cor da capa (CSS), sobe em ~80 ms, teto 15% (8% no leve), no máximo 1 por segundo; "Sem piscadas" tira
@@ -262,7 +272,7 @@ function passoModo(agora, fq, ativo, escrever = true) {
   if (F.alvo > F.v) { F.v = Math.min(F.alvo, F.v + F.alvo * dt / 80); if (F.v >= F.alvo) F.alvo = 0; }
   else { F.alvo = 0; F.v *= Math.exp(-dt / 130); if (F.v < 0.004) F.v = 0; }
   if (cfg.semPisca) F.v = F.alvo = 0;
-  const vin = leve || !m.vinheta ? 0 : m.vinheta * (m.tremida ? 0.6 + 0.4 * Math.min(1, e) : 1); // no Phonk a vinheta fecha no golpe
+  const vin = leve || !m.vinheta ? 0 : m.vinheta * (m.tremida ? (cfg.semPisca ? 0.8 : 0.6 + 0.4 * Math.min(1, e)) : 1); // no Phonk a vinheta fecha no golpe (Sem piscadas: parada)
   if (!escrever) return; // a conta roda todo quadro (o golpe dura um quadro); a tela só muda no ritmo dos desenhos
   escreverModo(z > 0.0015 ? (Math.round(z * 1000) / 1000).toFixed(3) : "", Math.round(x) ? String(Math.round(x)) : "",
     F.v > 0.004 ? F.v.toFixed(3) : "", vin > 0.02 ? vin.toFixed(2) : "", MV.giro ? MV.giro.toFixed(1) + "deg" : "");

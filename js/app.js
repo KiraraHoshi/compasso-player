@@ -1332,7 +1332,7 @@ function pintarFxCapa(x, y, bal, cl) { // tremida, balanço e clarão da capa: s
    As duas só mudam quando o valor muda, em degraus; zero tira as duas do estilo. Opacidade e escala não repintam nada. */
 let ultZk = "", ultVin = "";
 function pintarTranco(zk, vinheta) {
-  const z = zk > 0.02 ? (Math.round(Math.min(1, zk) * 25) / 25).toFixed(2) : "", v = vinheta ? (0.5 + 0.5 * (+z || 0)).toFixed(2) : "";
+  const z = zk > 0.02 ? (Math.round(Math.min(1, zk) * 25) / 25).toFixed(2) : "", v = vinheta ? (cfg.semPisca ? "0.75" : (0.5 + 0.5 * (+z || 0)).toFixed(2)) : ""; // Sem piscadas: a vinheta não pulsa
   if (z !== ultZk) { ultZk = z; if (z) DIAL.style.setProperty("--zk", z); else DIAL.style.removeProperty("--zk"); }
   if (v !== ultVin && FX_AURA) { ultVin = v; FX_AURA.style.opacity = v; }
 }
@@ -3409,6 +3409,7 @@ function restaurarBackup(o) {
   salvarTemas();
   const aj = o.ajustes || {};
   for (const k of ["amb", "ambF", "reage", "batF", "fade", "tela", "anterior", "ord", "exemplos", "exemplosMexeu", "sonoTerminar", "fundoBlur", "fundoVeu", "era", "eraRuido", "visual", "xfade", "vel", "nivelar", "vol", "mudo", "volRec", "leve", "fluido", "coracoes", "corCapa", "formaCapa", "ledCor", "auraEst", "auraCorCapa", "amp", "avisoAmp", "reverb", "largura", "apGraves", "apAgudos", "apInt", "autoTocar", "tocarFone", "pausarFone", "modoEdit", "semPisca"]) if (k in aj) cfg[k] = aj[k];
+  if ("semPisca" in aj) cfg.semPisca = aj.semPisca === true; // só o sim de verdade liga (um "false" em texto não)
   if (!(typeof modoValido === "function" && modoValido(cfg.modoEdit))) cfg.modoEdit = ""; // 1.28: modo Edit de backup adulterado ou de versão futura vira desligado
   if (aj.eq && Array.isArray(aj.eq.g)) cfg.eq = Object.assign(cfg.eq, aj.eq);
   if (aj.tema && temaPorId(aj.tema)) cfg.tema = aj.tema;
@@ -4039,6 +4040,7 @@ function passoOndas(l, golpe, fq) { // uma onda por bumbo, no máximo 4 ao mesmo
    30 quadros (economia de bateria) não conta. Sem filtro de desenho no navegador, fica sem brilho. Modo leve e "reduzir movimento" também. */
 const brilhoAura = { lento: 0, desligado: false }, temFiltro = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
 function vigiarBrilho(fq) {
+  if (brilhoAura.q === nQuadro) return; brilhoAura.q = nQuadro; // um quadro conta uma vez só, mesmo com o mostrador e o modo Edit vigiando
   const ms = fq * 16.667;
   brilhoAura.lento = fq > 2.7 ? brilhoAura.lento + ms : Math.max(0, brilhoAura.lento - ms * 0.5);
   if (brilhoAura.lento > 3000 && !brilhoAura.desligado) { brilhoAura.desligado = true; APP.dataset.semfx = "1"; } // o grão e as linhas de varredura dos estilos saem junto

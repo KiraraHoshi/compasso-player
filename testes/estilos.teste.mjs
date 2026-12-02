@@ -125,8 +125,8 @@ export default [
         const fx = document.getElementById("fx-aura"), ve = () => fx.getClientRects().length > 0, o = {};
         brilhoAura.lento = 0; brilhoAura.desligado = false; delete APP.dataset.semfx;
         cfg.visual = "aura"; cfg.auraEst = "lofi"; aplicarVisual(); o.antes = ve();
-        for (let i = 0; i < 300; i++) vigiarBrilho(2); o.a30 = ve(); // 30 quadros por segundo (economia de bateria) não desliga
-        for (let i = 0; i < 100; i++) vigiarBrilho(3.2); o.lento = ve();
+        for (let i = 0; i < 300; i++) { nQuadro++; vigiarBrilho(2); } o.a30 = ve(); // 30 quadros por segundo (economia de bateria) não desliga
+        for (let i = 0; i < 100; i++) { nQuadro++; vigiarBrilho(3.2); } o.lento = ve();
         cfg.auraEst = "oitenta"; aplicarVisual(); o.linhas = ve();
         brilhoAura.lento = 0; brilhoAura.desligado = false; delete APP.dataset.semfx; cfg.auraEst = "padrao"; aplicarVisual();
         return o;

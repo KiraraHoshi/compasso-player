@@ -23,9 +23,9 @@ export default [
     rodar: async (p) => {
       const r = await p.avaliar(() => {
         brilhoAura.lento = 0; brilhoAura.desligado = false; cfg.leve = false;
-        for (let i = 0; i < 300; i++) vigiarBrilho(2); // 10 s a 30 quadros por segundo
+        for (let i = 0; i < 300; i++) { nQuadro++; vigiarBrilho(2); } // 10 s a 30 quadros por segundo
         const a30 = usarBrilho();
-        for (let i = 0; i < 100; i++) vigiarBrilho(3.2); // ~5 s a menos de 20 quadros
+        for (let i = 0; i < 100; i++) { nQuadro++; vigiarBrilho(3.2); } // ~5 s a menos de 20 quadros
         const lento = usarBrilho();
         brilhoAura.desligado = false; cfg.leve = true; const leve = usarBrilho(); cfg.leve = false;
         return { a30, lento, leve };

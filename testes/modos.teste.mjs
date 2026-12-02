@@ -434,7 +434,7 @@ export default [
     rodar: async (p) => {
       const r = await p.avaliar(() => {
         escolherModo("phonk"); brilhoAura.desligado = false; brilhoAura.lento = 0; delete APP.dataset.semfx;
-        for (let i = 0; i < 80; i++) passoModo(1000 + i * 50, 3, true); // quadros de 50 ms seguidos
+        for (let i = 0; i < 80; i++) { nQuadro++; passoModo(1000 + i * 50, 3, true); } // quadros de 50 ms seguidos
         const semfx = APP.dataset.semfx;
         let cr = false; for (let i = 0; i < 20; i++) { golpesQ.caixa = i % 3 === 0 ? 1 : 0; passoModo(9000 + i * 16, 1, true); if ((document.getElementById("capa-fx").dataset.fx || "").includes("cr")) cr = true; }
         golpesQ.caixa = 0; return { semfx, cr };
@@ -546,6 +546,98 @@ export default [
         return { erro, rv: efeitosEfetivos().reverb };
       });
       assert.equal(r.erro, ""); assert.equal(r.rv, "nenhum");
+    },
+  },
+  /* ---- acertos da revisão dos efeitos na capa (02/12/2026) ---- */
+  {
+    nome: "revisão capa: trocar de música troca a capa desenhada no canvas (antes ficava a da música anterior por cima da nova)",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("phonk"); aplicarModoVisual(); const s = document.getElementById("selo"); let t = 1000;
+        const passo = (bumbo) => { t += 16; golpesQ.bumbo = bumbo; golpesQ.caixa = golpesQ.prato = 0; graveEnv = 1; passoModo(t, 1, true); };
+        for (let i = 0; i < 10; i++) passo(i % 5 ? 0 : 1);
+        s.style.background = "linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))"; // a próxima música
+        for (let i = 0; i < 10; i++) passo(i % 5 ? 0 : 1);
+        golpesQ.bumbo = 0; return [MV.capa.chave === s.style.background, MV.capa.chave];
+      });
+      assert.equal(r[0], true, `a capa do canvas segue o selo: ${r[1]}`);
+    },
+  },
+  {
+    nome: "revisão capa: o Rebobinar não acumula voltas — numa calma longa para e endireita, e ao pausar volta pelo caminho curto (sem borrão)",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("slowed"); aplicarModoVisual(); let t = 1000, ant = 0, salto = 0, maxAbs = 0;
+        const giro = () => parseFloat(DIAL.style.getPropertyValue("--me-giro")) || 0;
+        const passo = (ativo, grave, bumbo) => { t += 16; graveEnv = grave; golpesQ.bumbo = bumbo; golpesQ.caixa = golpesQ.prato = 0; passoModo(t, 1, ativo); const g = giro(); salto = Math.max(salto, Math.abs(((g - ant) % 360 + 540) % 360 - 180)); /* distância do ângulo: -1000° e 80° são a mesma posição */ maxAbs = Math.max(maxAbs, Math.abs(g)); ant = g; };
+        for (let i = 0; i < 120; i++) passo(true, 1, i % 30 ? 0 : 1);
+        for (let i = 0; i < 400; i++) passo(true, 0.2, 0); // 6,4 s de calma
+        for (let i = 0; i < 60; i++) passo(false, 0.2, 0); // pausa
+        const saltoPausa = salto, depoisPausa = giro(); salto = 0; maxAbs = 0;
+        for (let i = 0; i < 700; i++) passo(true, 0.2, 0); // 11 s de calma sem drop
+        golpesQ.bumbo = 0; return { saltoPausa, depoisPausa, saltoLonga: salto, maxLonga: maxAbs, fimLonga: giro() };
+      });
+      assert.ok(r.saltoPausa <= 25, `ao pausar, no máximo 25° de um quadro para o outro: ${r.saltoPausa}`);
+      assert.ok(Math.abs(r.depoisPausa) < 2, `pausado, a capa volta ao lugar: ${r.depoisPausa}`);
+      assert.ok(r.saltoLonga <= 25, `calma longa: sem salto: ${r.saltoLonga}`);
+      assert.ok(Math.abs(r.fimLonga) < 2, `depois de ~8 s de calma sem drop a capa endireita: ${r.fimLonga}`);
+    },
+  },
+  {
+    nome: "revisão capa: a camada de brilhos não lê o tamanho da tela a cada quadro (leitura forçada de layout)",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const n = await p.avaliar(() => {
+        escolherModo("nightcore"); aplicarModoVisual(); let t = 1000, leu = 0;
+        const d = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth"), r0 = Element.prototype.getBoundingClientRect;
+        Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get() { leu++; return d.get.call(this); } });
+        Element.prototype.getBoundingClientRect = function () { leu++; return r0.call(this); };
+        try { for (let i = 0; i < 60; i++) { t += 16; golpesQ.bumbo = 0; golpesQ.caixa = 1; golpesQ.prato = 0; graveEnv = 1; passoModo(t, 1, true); } }
+        finally { Object.defineProperty(Element.prototype, "clientWidth", d); Element.prototype.getBoundingClientRect = r0; golpesQ.caixa = 0; }
+        return leu;
+      });
+      assert.ok(n <= 6, `1 s de brilhos: ${n} leituras de tamanho (no máximo uma por segundo)`);
+    },
+  },
+  {
+    nome: "revisão capa: o realce de cor do modo fica na arte parada (selo), não num filtro sobre a capa com canvas animado",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => { escolherModo("nightcore"); return [getComputedStyle(document.getElementById("disc")).filter, getComputedStyle(document.getElementById("selo")).filter]; });
+      assert.equal(r[0], "none"); assert.match(r[1], /saturate/);
+    },
+  },
+  {
+    nome: "revisão capa: com Sem piscadas o Phonk não clareia a capa (cores separadas) nem pulsa a vinheta na batida",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        const rodar = (sem) => { cfg.semPisca = sem; escolherModo("phonk"); aplicarModoVisual(); let t = 1000; const cf = document.getElementById("capa-fx"), vin = document.getElementById("fx-modo"), cr = new Set(), v = new Set();
+          for (let i = 0; i < 60; i++) { t += 16; golpesQ.bumbo = i % 8 ? 0 : 1; golpesQ.caixa = i % 8 === 4 ? 1 : 0; golpesQ.prato = 0; graveEnv = 1; passoModo(t, 1, true); cr.add((cf.dataset.fx || "").includes("cr")); v.add(vin.style.opacity); }
+          golpesQ.bumbo = golpesQ.caixa = 0; cfg.semPisca = false; return { cr: [...cr], vin: v.size }; };
+        return { com: rodar(false), sem: rodar(true) };
+      });
+      assert.ok(r.com.cr.includes(true) && r.com.vin > 1, "controle: sem a opção, cores e vinheta acompanham a batida");
+      assert.deepEqual(r.sem.cr, [false], "com Sem piscadas, sem cores separadas");
+      assert.equal(r.sem.vin, 1, "com Sem piscadas, a vinheta fica parada");
+    },
+  },
+  {
+    nome: "revisão capa: backup com Sem piscadas adulterado (\"false\" em texto) não liga a opção",
+    rodar: async (p) => {
+      const v = await p.avaliar(() => { restaurarBackup({ formato: "compasso-backup", versao: 1, ajustes: { semPisca: "false" } }); return cfg.semPisca; });
+      assert.equal(v, false);
+    },
+  },
+  {
+    nome: "revisão capa: com \"reduzir movimento\" o CSS segura a capa parada mesmo com o modo ligado",
+    antes: APOIO, hash: "tocando", script: CALMO,
+    rodar: async (p) => {
+      // o truque CALMO finge só o matchMedia do JS; a regra @media do CSS se confere na folha de estilo
+      const t = await p.avaliar(() => [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.media && /reduced-motion/.test(r.media.mediaText)).map((r) => r.cssText).join(" "));
+      assert.match(t, /\.app\[data-modo\] \.disc[^{]*\{[^}]*transform: none/);
     },
   },
   {

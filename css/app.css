@@ -118,7 +118,8 @@ select.mini-sel{background:transparent;border:1px solid var(--line);border-radiu
 /* 1.28 Modos Edit: o modo assume o mostrador. Só a capa (quadrada) fica; zoom e tremida por variáveis no .dial, flash e vinheta em camadas
    próprias que só mudam a opacidade (nada repinta a tela inteira). A separação de cores só entra quando há golpe (data-cr no .dial). */
 /* Modos Edit: os efeitos acompanham a capa em qualquer mostrador. O golpe do modo soma à mola da capa (--ds) e o giro (Rebobinar) ao balanço. */
-.app[data-modo] .disc{transform:translate(calc(var(--tx,0px) + var(--me-x,0) * 1px),var(--ty,0px)) scale(calc(var(--ds,1) * (1 + var(--me-z,0)))) rotate(calc(var(--bal,0deg) + var(--me-giro,0deg)));filter:saturate(var(--me-sat,1))}
+.app[data-modo] .disc{transform:translate(calc(var(--tx,0px) + var(--me-x,0) * 1px),var(--ty,0px)) scale(calc(var(--ds,1) * (1 + var(--me-z,0)))) rotate(calc(var(--bal,0deg) + var(--me-giro,0deg)))}
+.app[data-modo] .selo{filter:saturate(var(--me-sat,1))} /* o realce de cor fica na arte parada, não num filtro sobre o canvas que anima */
 .app[data-leve="1"][data-modo] .disc{transform:scale(calc(1 + var(--me-z,0))) rotate(var(--me-giro,0deg))}
 .capa-fx{position:absolute;inset:0;width:100%;height:100%;z-index:1;border-radius:inherit;pointer-events:none;display:none}
 .app[data-modo]:not([data-leve="1"],[data-semfx="1"]) .capa-fx{display:block}
@@ -242,7 +243,7 @@ nav button.on{color:var(--accent);font-weight:600}
   .dial{width:340px}
 }
 @media (prefers-reduced-motion:reduce){
-  .amb,.disc,.dial svg{transform:none}
+  .amb,.disc,.dial svg,.app[data-modo] .disc{transform:none}
   .amb i,.sheet,.scrim,.toast{transition:none}
   .eq i{animation:none}
 }
