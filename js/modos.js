@@ -52,20 +52,24 @@ function criarEnvelope({ ataque, volta }) {
   } };
 }
 /* Drop: a música fica calma por `calma` ms e o bumbo volta forte. Calma é a energia bem abaixo da média (limiar × média de uns 4 s)
-   OU nenhum bumbo (>= 0,5) nesse tempo — a regra simples que o Jo-ah aprovou no protótipo (02/12/2026).
+   OU nenhum bumbo de verdade nesse tempo — a regra simples que o Jo-ah aprovou no protótipo (02/12/2026). "De verdade" é como no protótipo:
+   comparado com a música inteira (o pico do grave, que cai devagar), não só com os últimos segundos; senão a escuta acha "bumbos" na parte calma
+   e a calma nunca chega (visto no celular em 02/12/2026: o Rebobinar não acontecia).
    Depois de um drop, nada por `intervalo` ms. emCalma(agora) diz se a música está na calma agora (move o Rebobinar do Slowed). */
 function criarDrop({ calma = 2000, limiar = 0.5, intervalo = 8000 } = {}) {
-  let media = -1, ultT = 0, calmaDesde = -1, armadoAte = -1, ultimo = -Infinity, ultBumbo = -1;
+  let media = -1, ultT = 0, calmaDesde = -1, armadoAte = -1, ultimo = -Infinity, ultBumbo = -1, pico = 0;
   const emCalma = (agora) => (calmaDesde >= 0 && agora - calmaDesde >= calma) || (ultBumbo >= 0 && agora - ultBumbo >= calma);
   return { emCalma, passo(energia, bumbo, agora) {
     const dt = ultT ? Math.max(0, agora - ultT) : 0; ultT = agora;
     if (ultBumbo < 0) ultBumbo = agora; // começa a contar do primeiro passo
     if (media < 0) media = energia; else media += (energia - media) * (1 - Math.exp(-dt / 4000));
+    pico = Math.max(energia, pico * Math.exp(-dt / 30000)); // o grave mais forte da música (esquece devagar)
+    const forte = energia >= 0.6 * pico; // bumbo que conta: com o grave perto do da música inteira
     if (energia < limiar * media) { if (calmaDesde < 0) calmaDesde = agora; }
     else if (calmaDesde >= 0) { if (agora - calmaDesde >= calma) armadoAte = agora + 600; calmaDesde = -1; } // a energia voltou: espera o bumbo por um instante
     const pronto = emCalma(agora) || agora <= armadoAte;
-    if (bumbo >= 0.5) ultBumbo = agora;
-    if (pronto && bumbo >= 0.75 && agora - ultimo >= intervalo) { ultimo = agora; armadoAte = -1; calmaDesde = -1; return true; }
+    if (bumbo >= 0.5 && forte) ultBumbo = agora;
+    if (pronto && bumbo >= 0.75 && forte && agora - ultimo >= intervalo) { ultimo = agora; armadoAte = -1; calmaDesde = -1; return true; }
     return false;
   } };
 }
@@ -159,9 +163,9 @@ function desenharCapaModo(agora, cr) {
   const fx = [comTinta ? "tinta" : "", comCr ? "cr" : ""].filter(Boolean).join(" ");
   if (!fx) { if (MV.fxCapa) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); MV.fxCapa = ""; delete cv.dataset.fx; } return; } // limpa uma vez e para
   const g = cv.getContext("2d"), L = LADO_FX; g.clearRect(0, 0, L, L);
-  if (comCr) { // a capa e, por cima, cópias vermelha e ciano deslocadas para os lados
-    const d = cr * L * 0.03; g.drawImage(C.img, 0, 0); g.globalCompositeOperation = "screen"; g.globalAlpha = Math.min(0.85, cr);
-    g.drawImage(C.verm, -d, 0); g.drawImage(C.ciano, d, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  if (comCr) { // só as cópias vermelha e ciano, deslocadas; o CSS as mistura (screen) com a capa de verdade embaixo: o ícone de quem não tem capa continua à vista
+    const d = cr * L * 0.03; g.globalAlpha = Math.min(0.85, cr);
+    g.drawImage(C.verm, -d, 0); g.globalCompositeOperation = "screen"; g.drawImage(C.ciano, d, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   }
   if (comTinta) {
     if (!MASC_MODO) { MASC_MODO = canvasModo(); TMP_MODO = canvasModo(); }

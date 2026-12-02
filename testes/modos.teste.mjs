@@ -640,6 +640,52 @@ export default [
       assert.match(t, /\.app\[data-modo\] \.disc[^{]*\{[^}]*transform: none/);
     },
   },
+  /* ---- teste no celular (02/12/2026, tarde): grão do Slowed invisível e o Rebobinar não acontecia ---- */
+  {
+    nome: "celular: bumbos fracos numa parte mais baixa da música não seguram a calma (o Rebobinar e o drop acontecem como no protótipo)",
+    antes: APOIO,
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        const rodar = (trechos) => { const d = criarDrop(); let t = 0, disp = false, calma = false;
+          for (const [ms, en, cada] of trechos) for (let i = 0; i < ms; i += 16) { t += 16; if (d.passo(en, cada && i % cada < 16 ? 1 : 0, t)) disp = true; if (d.emCalma(t)) calma = true; }
+          t += 16; if (d.passo(1, 1, t)) disp = true; return { calma, disp }; };
+        return { baixa: rodar([[5000, 1, 480], [3000, 0.55, 480]]), cheia: rodar([[5000, 1, 480], [3000, 0.95, 480]]) };
+      });
+      assert.deepEqual(r.baixa, { calma: true, disp: true }, "parte com o grave a 55% do pico da música e bumbos fracos: é calma, e o bumbo forte depois é o drop");
+      assert.deepEqual(r.cheia, { calma: false, disp: false }, "controle: com os bumbos fortes de sempre, não há calma nem drop");
+    },
+  },
+  {
+    nome: "celular: o grão do Slowed aparece (camada própria, com força de verdade) e se mexe enquanto toca",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        const quadros = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+        cfg.leve = false; delete APP.dataset.semfx; escolherVisual("aura"); escolherModo("slowed"); tocar(); await quadros(3);
+        const fx = document.getElementById("fx-aura"), cs = getComputedStyle(fx), vistos = new Set();
+        for (let i = 0; i < 40; i++) { await quadros(1); vistos.add(fx.style.transform); }
+        pausar(); return { display: cs.display, fundo: cs.backgroundImage.slice(0, 20), opac: +cs.opacity, mexeu: vistos.size };
+      });
+      assert.equal(r.display, "block"); assert.match(r.fundo, /url\(/);
+      assert.ok(r.opac >= 0.9, `o grão não fica apagado pela vinheta: ${r.opac}`);
+      assert.ok(r.mexeu >= 3, `o grão muda de lugar: ${r.mexeu}`);
+    },
+  },
+  {
+    nome: "celular: no Phonk as cores separadas não cobrem a capa (sem capa, o ícone do Orolon continua à vista): só as cópias coloridas, misturadas por cima",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("phonk"); aplicarModoVisual(); const cf = document.getElementById("capa-fx"); let t = 1000, maxA = 0, viu = false;
+        for (let i = 0; i < 12; i++) { t += 16; golpesQ.bumbo = i === 0 ? 1 : 0; golpesQ.caixa = golpesQ.prato = 0; graveEnv = 1; passoModo(t, 1, true);
+          if ((cf.dataset.fx || "").includes("cr")) { viu = true; const d = cf.getContext("2d").getImageData(0, 0, 256, 256).data; for (let k = 3; k < d.length; k += 4) maxA = Math.max(maxA, d[k]); } }
+        golpesQ.bumbo = 0; return { viu, maxA, mistura: getComputedStyle(cf).mixBlendMode };
+      });
+      assert.equal(r.viu, true, "controle: as cores separadas foram desenhadas");
+      assert.ok(r.maxA < 255, `o canvas não pinta uma capa opaca por cima da de verdade: alfa máximo ${r.maxA}`);
+      assert.equal(r.mistura, "screen", "as cópias se misturam com a capa de baixo (mesma conta do protótipo)");
+    },
+  },
   {
     nome: "modos: um laço só (js/modos.js não pede quadro nem cria relógio)",
     node: true,

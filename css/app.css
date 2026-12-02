@@ -123,6 +123,7 @@ select.mini-sel{background:transparent;border:1px solid var(--line);border-radiu
 .app[data-leve="1"][data-modo] .disc{transform:scale(calc(1 + var(--me-z,0))) rotate(var(--me-giro,0deg))}
 .capa-fx{position:absolute;inset:0;width:100%;height:100%;z-index:1;border-radius:inherit;pointer-events:none;display:none}
 .app[data-modo]:not([data-leve="1"],[data-semfx="1"]) .capa-fx{display:block}
+.app[data-modo="phonk"] .capa-fx{mix-blend-mode:screen} /* as cópias coloridas clareiam a capa de baixo, sem cobri-la */
 .app[data-visual="vinil"] .capa-fx{inset:auto;left:31%;top:31%;width:38%;height:38%;border-radius:50%} /* no Vinil a capa é o rótulo do meio */
 .fx-modo,.fx-flash,.fx-cv{position:absolute;inset:0;pointer-events:none;display:none;opacity:0;will-change:opacity}
 .fx-cv{opacity:1;width:100%;height:100%;z-index:4;will-change:auto}
@@ -130,7 +131,9 @@ select.mini-sel{background:transparent;border:1px solid var(--line);border-radiu
 .app[data-view="tocando"][data-modo]:not([data-letra="1"],[data-leve="1"],[data-semfx="1"]) .fx-cv{display:block}
 .app[data-sempisca="1"] .disc::before{display:none}
 .fx-modo{z-index:4;background:radial-gradient(ellipse 85% 70% at 50% 40%,transparent 50%,rgba(10,0,4,.5) 80%,rgba(4,0,2,.85) 100%)}
-.app[data-modo="slowed"] .fx-modo{background:radial-gradient(ellipse 85% 70% at 50% 40%,rgba(255,170,90,.06) 40%,rgba(40,18,6,.45) 80%,rgba(16,6,2,.8) 100%),var(--grao,none);background-size:auto,192px}
+.app[data-modo="slowed"] .fx-modo{background:radial-gradient(ellipse 85% 70% at 50% 40%,rgba(255,170,90,.06) 40%,rgba(40,18,6,.45) 80%,rgba(16,6,2,.8) 100%)}
+/* grão do Slowed: a camada do grão do Lo-fi (força cheia e mudando de lugar); dentro da vinheta ele ficava apagado e parado */
+.app[data-view="tocando"][data-modo="slowed"]:not([data-leve="1"],[data-semfx="1"],[data-letra="1"]) .fx-aura{display:block;inset:-100px;will-change:transform;background-image:var(--grao);background-size:192px;image-rendering:pixelated;opacity:1}
 .fx-flash{z-index:5;background:radial-gradient(circle at 50% 40%,var(--g1,#fff),transparent 72%)} /* flash suave: a cor da capa, do centro */
 .modo-selo{position:absolute;z-index:6;left:50%;top:1%;transform:translateX(-50%);padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
 .modo-selo[hidden]{display:none}

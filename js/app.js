@@ -1473,7 +1473,7 @@ function quadro(ts) {
     if (E.balanco) { if (playing) balFase += (fqQ * 16.667) / 1300; balAmp += ((playing ? 1 : 0) - balAmp) * (1 - Math.pow(0.93, fqQ)); } else balAmp = 0; // Lo-fi: a capa balança devagar enquanto a música toca e endireita ao pausar
     if (svgOk) pintarFxCapa(tr.x, tr.y, E.balanco ? Math.sin(balFase) * E.balanco * balAmp : 0, ativo && E.clarao ? Math.min(1, escuta.O.caixa.env * E.clarao * k) : 0);
     if (svgOk) pintarTranco(E.zoom && ativo ? escuta.O.bumbo.env * k : 0, E.vinheta); // Phonk: o golpe pega a tela toda, não só a capa
-    if (E.grao && playing && FX_AURA && agE - ultGrao > 90) { ultGrao = agE; FX_AURA.style.transform = `translate3d(${(Math.random() * 96) | 0}px,${(Math.random() * 96) | 0}px,0)`; } // o chuvisco muda de lugar ~11 vezes por segundo (só desloca a camada, sem repintar)
+    if ((E.grao || (receitaModoSegura() || {}).grao) && playing && FX_AURA && agE - ultGrao > 90) { ultGrao = agE; FX_AURA.style.transform = `translate3d(${(Math.random() * 96) | 0}px,${(Math.random() * 96) | 0}px,0)`; } // o chuvisco muda de lugar ~11 vezes por segundo (só desloca a camada, sem repintar)
   }
   if (naTela && APP.dataset.modo && typeof passoModo === "function") passoModo(performance.now(), fqQ, ativo, svgOk); // 1.28: modo Edit (js/modos.js); escreve só no ritmo dos desenhos (~60/s)
   if (naTela && playing) medirQuadro();
