@@ -15,11 +15,13 @@ const tocarModo = async (p, modo, golpe, ajustar = "") => p.avaliar(async (modo,
   escolherModo(modo); tocar(); await quadros(3);
   const o = ouvirBatidas; let i = 0; ouvirBatidas = (a) => { o(a); return golpeDe(i++); };
   const fl = document.getElementById("fx-flash"), vin = document.getElementById("fx-modo");
-  const ler = () => ({ z: DIAL.style.getPropertyValue("--me-z"), x: DIAL.style.getPropertyValue("--me-x"), cr: DIAL.style.getPropertyValue("--me-cr"), fl: fl ? fl.style.opacity : "?", vin: vin ? vin.style.opacity : "?" });
-  const vistos = { z: new Set(), x: new Set(), cr: new Set(), fl: new Set(), vin: new Set() };
+  const cf = document.getElementById("capa-fx"), tf = document.getElementById("fx-cv");
+  const ler = () => ({ z: DIAL.style.getPropertyValue("--me-z"), x: DIAL.style.getPropertyValue("--me-x"), cr: DIAL.style.getPropertyValue("--me-cr"), fl: fl ? fl.style.opacity : "?", vin: vin ? vin.style.opacity : "?",
+    giro: DIAL.style.getPropertyValue("--me-giro"), capa: cf ? cf.dataset.fx || "" : "?", tela: tf ? tf.dataset.fx || "" : "?" });
+  const vistos = { z: new Set(), x: new Set(), cr: new Set(), fl: new Set(), vin: new Set(), giro: new Set(), capa: new Set(), tela: new Set() };
   for (let k = 0; k < 40; k++) { await quadros(1); const v = ler(); for (const c in vistos) vistos[c].add(v[c]); }
   ouvirBatidas = () => { o(performance.now()); return { bumbo: 0, caixa: 0, prato: 0 }; };
-  await new Promise((ok) => setTimeout(ok, 1500)); await quadros(2);
+  await new Promise((ok) => setTimeout(ok, 2200)); await quadros(2); // a mancha de tinta vive 2 s
   const depois = ler();
   ouvirBatidas = o; pausar();
   return { vistos: Object.fromEntries(Object.entries(vistos).map(([c, s]) => [c, [...s]])), depois, visual: APP.dataset.visual, modo: APP.dataset.modo || "" };
@@ -200,15 +202,17 @@ export default [
       const r = await p.avaliar(() => {
         const rodar = (trechos) => { // trechos: [ms, energia]; no fim de cada trecho um bumbo forte
           const d = criarDrop({ calma: 2000, limiar: 0.5, intervalo: 8000 }); let t = 0; const res = [];
-          for (const [ms, en, bumbo] of trechos) { let disp = false; for (let i = 0; i < ms; i += 16) { t += 16; if (d.passo(en, 0, t)) disp = true; } t += 16; if (d.passo(en, bumbo, t)) disp = true; res.push(disp); }
+          for (const [ms, en, bumbo, cada] of trechos) { let disp = false; for (let i = 0; i < ms; i += 16) { t += 16; if (d.passo(en, cada && i % cada < 16 ? 1 : 0, t)) disp = true; } t += 16; if (d.passo(en, bumbo, t)) disp = true; res.push(disp); }
           return res;
         };
         return {
-          constante: rodar([[6000, 1, 1]]),
-          drop: rodar([[4000, 1, 0], [2500, 0.3, 0], [16, 1, 1]]),
-          dropFraco: rodar([[4000, 1, 0], [2500, 0.3, 0], [16, 1, 0.4]]),
-          calmaCurta: rodar([[4000, 1, 0], [1000, 0.3, 0], [16, 1, 1]]),
-          dois: rodar([[4000, 1, 0], [2500, 0.3, 0], [16, 1, 1], [500, 1, 0], [2500, 0.3, 0], [16, 1, 1]]),
+          constante: rodar([[6000, 1, 1, 480]]),
+          drop: rodar([[4000, 1, 0, 480], [2500, 0.3, 0], [16, 1, 1]]),
+          dropFraco: rodar([[4000, 1, 0, 480], [2500, 0.3, 0], [16, 1, 0.4]]),
+          calmaCurta: rodar([[4000, 1, 0, 480], [1000, 0.3, 0], [16, 1, 1]]),
+          dois: rodar([[4000, 1, 0, 480], [2500, 0.3, 0], [16, 1, 1], [500, 1, 0, 480], [2500, 0.3, 0], [16, 1, 1]]),
+          semBumbo: rodar([[4000, 1, 0, 480], [2500, 1, 0], [16, 1, 1]]),
+          calmaAgora: (() => { const d = criarDrop(); let t = 0; for (let i = 0; i < 100; i++) d.passo(1, i % 30 ? 0 : 1, (t += 16)); const a = d.emCalma(t); for (let i = 0; i < 160; i++) d.passo(1, 0, (t += 16)); return [a, d.emCalma(t)]; })(),
         };
       });
       assert.deepEqual(r.constante, [false], "música constante não tem drop");
@@ -216,6 +220,8 @@ export default [
       assert.deepEqual(r.dropFraco, [false, false, false], "bumbo fraco depois da calma não conta");
       assert.deepEqual(r.calmaCurta, [false, false, false], "calma de 1 s é curta demais");
       assert.deepEqual(r.dois, [false, false, true, false, false, false], "outro drop 3 s depois é ignorado (intervalo de 8 s)");
+      assert.deepEqual(r.semBumbo, [false, false, true], "2,5 s sem bumbo (mesmo sem a energia cair) e o bumbo volta forte: drop (a regra que o Jo-ah aprovou no protótipo)");
+      assert.deepEqual(r.calmaAgora, [false, true], "emCalma diz quando a música está na calma (move o Rebobinar)");
     },
   },
   {
@@ -227,18 +233,20 @@ export default [
     },
   },
   {
-    nome: "modos na tela: o modo assume o mostrador; desligar devolve o mostrador e o estilo da Aura da pessoa",
+    nome: "modos na tela: o modo não prende o mostrador (a pessoa troca à vontade); o estilo grátis da Aura sai enquanto o modo vale e volta ao desligar",
     antes: APOIO, hash: "tocando",
     rodar: async (p) => {
       const r = await p.avaliar(() => {
         cfg.auraEst = "phonk"; escolherVisual("aura");
         const antes = [APP.dataset.visual, APP.dataset.estilo];
         escolherModo("phonk"); const ligado = [APP.dataset.visual, APP.dataset.modo, APP.dataset.estilo || ""];
-        escolherModo(""); const desligado = [APP.dataset.visual, APP.dataset.modo || "", APP.dataset.estilo];
-        return { antes, ligado, desligado, cfgVisual: cfg.visual };
+        escolherVisual("vinil"); const trocou = [APP.dataset.visual, APP.dataset.modo];
+        escolherVisual("aura"); escolherModo(""); const desligado = [APP.dataset.visual, APP.dataset.modo || "", APP.dataset.estilo];
+        return { antes, ligado, trocou, desligado, cfgVisual: cfg.visual };
       });
       assert.deepEqual(r.antes, ["aura", "phonk"]);
-      assert.deepEqual(r.ligado, ["modo", "phonk", ""], "com modo: o mostrador é o do modo e o Phonk grátis da Aura sai de cena");
+      assert.deepEqual(r.ligado, ["aura", "phonk", ""], "com modo: o mostrador continua o da pessoa e o Phonk grátis da Aura sai de cena");
+      assert.deepEqual(r.trocou, ["vinil", "phonk"], "com o modo ligado dá para escolher outro mostrador");
       assert.deepEqual(r.desligado, ["aura", "", "phonk"]);
       assert.equal(r.cfgVisual, "aura", "a escolha da pessoa não muda");
     },
@@ -248,16 +256,18 @@ export default [
     antes: APOIO, hash: "tocando",
     rodar: async (p) => {
       const r = await tocarModo(p, "phonk", BUMBO_E_CAIXA);
-      assert.equal(r.visual, "modo");
+      assert.equal(r.visual, "relogio", "o mostrador é o da pessoa");
       assert.ok(r.vistos.z.filter(Boolean).length >= 3, `zoom variou: ${r.vistos.z.join(" ")}`);
       assert.ok(r.vistos.x.filter(Boolean).length >= 2, `tremida: ${r.vistos.x.join(" ")}`);
-      assert.ok(r.vistos.cr.filter(Boolean).length >= 1, `separação de cores na caixa: ${r.vistos.cr.join(" ")}`);
+      assert.ok(r.vistos.capa.some((v) => v.includes("cr")), `a separação de cores é desenhada na própria capa: ${r.vistos.capa.join(" ")}`);
+      assert.ok(r.vistos.tela.some((v) => v.includes("linhas")), `linhas de velocidade no bumbo: ${r.vistos.tela.join(" ")}`);
       assert.ok(r.vistos.fl.filter((v) => v && +v > 0).length >= 1, `flash: ${r.vistos.fl.join(" ")}`);
-      assert.ok(Math.max(...r.vistos.fl.map((v) => +v || 0)) <= 0.5, "flash nunca passa de 0,5");
+      assert.ok(Math.max(...r.vistos.fl.map((v) => +v || 0)) <= 0.15, "flash suave: nunca passa de 15%");
       assert.equal(r.depois.z, "", "sem golpe, a capa volta ao lugar");
       assert.equal(r.depois.x, "");
       assert.equal(r.depois.cr, "");
       assert.ok(!(+r.depois.fl > 0), "sem golpe, sem flash");
+      assert.equal(r.depois.capa, "", "sem golpe, o canvas da capa fica limpo"); assert.equal(r.depois.tela, "");
     },
   },
   {
@@ -268,7 +278,8 @@ export default [
       const r = await tocarModo(p, "phonk", BUMBO_E_CAIXA);
       assert.deepEqual(r.vistos.z, [""]); assert.deepEqual(r.vistos.x, [""]); assert.deepEqual(r.vistos.cr, [""]);
       assert.ok(r.vistos.fl.every((v) => !(+v > 0)), "sem flash");
-      assert.equal(r.visual, "modo", "o modo continua ligado (o som dele vale)");
+      assert.deepEqual(r.vistos.capa, [""]); assert.deepEqual(r.vistos.tela, [""]); assert.deepEqual(r.vistos.giro, [""]);
+      assert.equal(r.modo, "phonk", "o modo continua ligado (o som dele vale)");
     },
   },
   {
@@ -276,9 +287,10 @@ export default [
     antes: APOIO, hash: "tocando",
     rodar: async (p) => {
       const leve = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { cfg.leve = true; });
-      assert.deepEqual(leve.vistos.cr, [""], "leve: sem separação de cores");
+      assert.ok(leve.vistos.capa.every((v) => !v.includes("cr")), "leve: sem separação de cores");
       assert.ok(leve.vistos.vin.every((v) => !(+v > 0)), "leve: sem vinheta");
-      assert.ok(Math.max(...leve.vistos.fl.map((v) => +v || 0)) <= 0.2, "leve: flash mínimo");
+      assert.ok(Math.max(...leve.vistos.fl.map((v) => +v || 0)) <= 0.08, "leve: flash mínimo");
+      assert.deepEqual(leve.vistos.capa, [""], "leve: sem desenho na capa"); assert.deepEqual(leve.vistos.tela, [""], "leve: sem linhas nem brilhos");
       const semReage = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { cfg.reage = false; });
       assert.deepEqual(semReage.vistos.z, [""], "sem reagir à batida, sem zoom");
       const letra = await tocarModo(p, "phonk", BUMBO_E_CAIXA, () => { APP.dataset.letra = "1"; });
@@ -286,15 +298,18 @@ export default [
     },
   },
   {
-    nome: "modos na tela: o Slowed pulsa macio (sem flash nem tremida) e o Nightcore pisca na caixa e no prato",
+    nome: "modos na tela: o Slowed pulsa macio (sem flash nem tremida) e mancha a capa no bumbo forte; o Nightcore solta brilhos na caixa e não pisca fora do drop",
     antes: APOIO, hash: "tocando",
     rodar: async (p) => {
       const slowed = await tocarModo(p, "slowed", BUMBO_E_CAIXA);
       assert.ok(slowed.vistos.z.filter(Boolean).length >= 3, "o Slowed pulsa");
       assert.deepEqual(slowed.vistos.x, [""], "o Slowed não treme");
       assert.ok(slowed.vistos.fl.every((v) => !(+v > 0)), "o Slowed não pisca");
+      assert.ok(slowed.vistos.capa.some((v) => v.includes("tinta")), `mancha de tinta na capa: ${slowed.vistos.capa.join(" ")}`);
+      assert.equal(slowed.depois.capa, "", "a mancha some sozinha");
       const night = await tocarModo(p, "nightcore", BUMBO_E_CAIXA);
-      assert.ok(night.vistos.fl.filter((v) => +v > 0).length >= 1, "o Nightcore pisca");
+      assert.ok(night.vistos.tela.some((v) => v.includes("brilho")), `brilhos na caixa: ${night.vistos.tela.join(" ")}`);
+      assert.ok(night.vistos.fl.every((v) => !(+v > 0)), "o Nightcore não pisca na caixa nem no prato (só no drop)");
     },
   },
   {
@@ -302,7 +317,7 @@ export default [
     antes: { ...APOIO, "compasso.cfg": { modoEdit: "slowed", visual: "aura" } }, hash: "tocando",
     rodar: async (p) => {
       const r = await p.avaliar(() => { const v = [APP.dataset.visual, APP.dataset.modo]; prepararAudio(); return [...v, els[0].playbackRate, els[0].preservesPitch]; });
-      assert.deepEqual(r, ["modo", "slowed", 0.8, false]);
+      assert.deepEqual(r, ["aura", "slowed", 0.8, false]);
     },
   },
   {
@@ -315,7 +330,7 @@ export default [
         for (let i = 0; i < 7; i++) document.querySelector("[data-versao]").click();
         return { antes, depois: [APP.dataset.visual, els[0].playbackRate, els[0].preservesPitch, cfg.modoEdit] };
       });
-      assert.deepEqual(r.antes, ["modo", 1.25]);
+      assert.deepEqual(r.antes, ["vinil", 1.25]);
       assert.deepEqual(r.depois, ["vinil", 1, true, "nightcore"], "sem apoio o modo guardado não vale (e continua guardado)");
     },
   },
@@ -393,22 +408,22 @@ export default [
     antes: APOIO, hash: "tocando",
     rodar: async (p) => {
       const r = await p.avaliar(() => {
-        escolherModo("slowed"); const fl = document.getElementById("fx-flash");
-        const rodar = (meio) => { // o Slowed não pisca: flash aqui só existe no clarão do drop
-          aplicarModoVisual(); let t = 1000, maxFl = 0;
-          const passo = (ativo, grave, bumbo) => { t += 16; graveEnv = grave; golpesQ.bumbo = bumbo; golpesQ.caixa = golpesQ.prato = 0; passoModo(t, 1, ativo); maxFl = Math.max(maxFl, +fl.style.opacity || 0); };
+        escolherModo("slowed");
+        const rodar = (meio) => { // conta os drops (MV.nDrops)
+          aplicarModoVisual(); let t = 1000; const n0 = MV.nDrops;
+          const passo = (ativo, grave, bumbo) => { t += 16; graveEnv = grave; golpesQ.bumbo = bumbo; golpesQ.caixa = golpesQ.prato = 0; passoModo(t, 1, ativo); };
           for (let i = 0; i < 250; i++) passo(true, 1, 0);
           for (let i = 0; i < 160; i++) passo(true, 0.2, 0);
           meio(passo);
           passo(true, 1, 1); for (let i = 0; i < 5; i++) passo(true, 1, 0);
-          return maxFl;
+          return MV.nDrops - n0;
         };
         const semPausa = rodar(() => {});
         const comPausa = rodar((passo) => { for (let i = 0; i < 60; i++) passo(false, 0.2, 0); });
         const q0 = queue.slice(), i0 = qi; const comTroca = rodar(() => { queue = [queue[(qi + 1) % queue.length]]; qi = 0; }); queue = q0; qi = i0;
         golpesQ.bumbo = 0; return { semPausa, comPausa, comTroca };
       });
-      assert.ok(r.semPausa > 0, "controle: calma de 2,5 s e bumbo forte dão drop (clarão)");
+      assert.equal(r.semPausa, 1, "controle: calma de 2,5 s e bumbo forte dão drop");
       assert.equal(r.comPausa, 0, "depois de uma pausa, o primeiro bumbo não é drop");
       assert.equal(r.comTroca, 0, "depois de trocar de música, o primeiro bumbo não é drop");
     },
@@ -421,25 +436,93 @@ export default [
         escolherModo("phonk"); brilhoAura.desligado = false; brilhoAura.lento = 0; delete APP.dataset.semfx;
         for (let i = 0; i < 80; i++) passoModo(1000 + i * 50, 3, true); // quadros de 50 ms seguidos
         const semfx = APP.dataset.semfx;
-        let cr = false; for (let i = 0; i < 20; i++) { golpesQ.caixa = i % 3 === 0 ? 1 : 0; passoModo(9000 + i * 16, 1, true); if (DIAL.style.getPropertyValue("--me-cr")) cr = true; }
+        let cr = false; for (let i = 0; i < 20; i++) { golpesQ.caixa = i % 3 === 0 ? 1 : 0; passoModo(9000 + i * 16, 1, true); if ((document.getElementById("capa-fx").dataset.fx || "").includes("cr")) cr = true; }
         golpesQ.caixa = 0; return { semfx, cr };
       });
       assert.equal(r.semfx, "1", "a proteção ligou");
       assert.equal(r.cr, false, "sem separação de cores no aparelho lento");
     },
   },
+  /* ---- efeitos na capa, em qualquer mostrador (02/12/2026, depois do teste no celular) ---- */
   {
-    nome: "revisão: no modo o laço não grava a mola da capa (--ds) que a tela do modo ignora",
+    nome: "capa: com modo, a mola da capa (--ds) continua e o golpe do modo soma a ela no transform",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => { escolherModo("phonk"); DIAL.style.setProperty("--ds", "1.1"); DIAL.style.setProperty("--me-z", "0.1"); DIAL.style.setProperty("--me-giro", "-30deg");
+        const m = new DOMMatrix(getComputedStyle(document.getElementById("disc")).transform); DIAL.style.removeProperty("--ds"); DIAL.style.removeProperty("--me-z"); DIAL.style.removeProperty("--me-giro");
+        return [Math.hypot(m.a, m.b).toFixed(2), (Math.atan2(m.b, m.a) * 180 / Math.PI).toFixed(0)]; });
+      assert.deepEqual(r, ["1.21", "-30"], "escala 1,1 × 1,1 e o giro do modo");
+    },
+  },
+  {
+    nome: "capa: os efeitos moram dentro da capa (giram com ela no Vinil) e só desenham onde a capa aparece",
     antes: APOIO, hash: "tocando",
     rodar: async (p) => {
       const r = await p.avaliar(async () => {
         const quadros = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
-        cfg.leve = false; escolherModo("phonk"); tocar(); await quadros(3); DIAL.style.removeProperty("--ds");
-        const o = ouvirBatidas; let i = 0; ouvirBatidas = (a) => { o(a); return { bumbo: i++ % 6 === 0 ? 1 : 0, caixa: 0, prato: 0 }; };
-        const vistos = new Set(); for (let k = 0; k < 30; k++) { await quadros(1); vistos.add(DIAL.style.getPropertyValue("--ds")); }
-        ouvirBatidas = o; pausar(); return [...vistos];
+        const cf = document.getElementById("capa-fx"), dentro = !!cf.closest(".gira") && !!cf.closest("#disc");
+        const tinta = async (visual) => { escolherVisual(visual); escolherModo("slowed"); tocar(); await quadros(3); const o = ouvirBatidas; let i = 0, viu = false;
+          ouvirBatidas = (a) => { o(a); return { bumbo: i++ % 20 === 0 ? 1 : 0, caixa: 0, prato: 0 }; };
+          for (let k = 0; k < 30; k++) { await quadros(1); if ((cf.dataset.fx || "").includes("tinta")) viu = true; }
+          ouvirBatidas = o; pausar(); return viu; };
+        return { dentro, aura: await tinta("aura"), vinil: await tinta("vinil"), barras: await tinta("barras") };
       });
-      assert.deepEqual(r, [""]);
+      assert.equal(r.dentro, true, "o canvas fica dentro da capa (.gira)");
+      assert.equal(r.aura, true, "na Aura a tinta aparece na capa"); assert.equal(r.vinil, true, "no Vinil também");
+      assert.equal(r.barras, false, "nas Barras a capa não aparece: nada é desenhado nela");
+    },
+  },
+  {
+    nome: "capa: no Slowed a capa gira para trás durante a calma e volta ao lugar no drop, com uma mancha grande",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("slowed"); aplicarModoVisual(); let t = 1000; const giro = () => parseFloat(DIAL.style.getPropertyValue("--me-giro")) || 0;
+        const passo = (grave, bumbo) => { t += 16; graveEnv = grave; golpesQ.bumbo = bumbo; golpesQ.caixa = golpesQ.prato = 0; passoModo(t, 1, true); };
+        for (let i = 0; i < 250; i++) passo(1, i % 30 ? 0 : 1);
+        const antes = giro(); for (let i = 0; i < 200; i++) passo(0.2, 0); const naCalma = giro();
+        passo(1, 1); const drops = MV.nDrops, grande = MV.manchas.some((m) => m.grande);
+        for (let i = 0; i < 60; i++) passo(1, 0); const depois = giro();
+        golpesQ.bumbo = 0; return { antes, naCalma, drops, grande, depois };
+      });
+      assert.equal(r.antes, 0, "com bumbo seguido a capa não gira");
+      assert.ok(r.naCalma < -20, `na calma a capa volta para trás: ${r.naCalma}`);
+      assert.equal(r.drops, 1, "o bumbo depois da calma é o drop"); assert.equal(r.grande, true, "no drop a mancha é grande");
+      assert.ok(Math.abs(r.depois) < 2, `depois do drop a capa volta ao lugar: ${r.depois}`);
+    },
+  },
+  {
+    nome: "flash suave: cor da capa (não branco), no máximo 1 por segundo mesmo com bumbo forte em todo quadro",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(() => {
+        escolherModo("phonk"); aplicarModoVisual(); const fl = document.getElementById("fx-flash"); let t = 1000, subidas = 0, ant = 0, max = 0;
+        for (let i = 0; i < 125; i++) { t += 16; golpesQ.bumbo = 1; golpesQ.caixa = golpesQ.prato = 0; graveEnv = 1; passoModo(t, 1, true); const v = +fl.style.opacity || 0; if (v > 0 && ant === 0) subidas++; ant = v; max = Math.max(max, v); }
+        golpesQ.bumbo = 0; return { subidas, max, fundo: getComputedStyle(fl).backgroundImage };
+      });
+      assert.ok(r.subidas >= 1 && r.subidas <= 2, `2 s de bumbo em todo quadro: ${r.subidas} flashes`);
+      assert.ok(r.max > 0 && r.max <= 0.15, `força: ${r.max}`);
+      assert.match(r.fundo, /radial-gradient/, "um clarão do centro, não a tela branca");
+    },
+  },
+  {
+    nome: "Sem piscadas: tira o flash dos modos e o clarão da capa dos estilos da Aura; fica em Ajustes › Aparência e no backup",
+    antes: APOIO, hash: "tocando",
+    rodar: async (p) => {
+      const r = await p.avaliar(async () => {
+        cfg.semPisca = true; aplicarEfeitos(); escolherModo("phonk"); aplicarModoVisual(); const fl = document.getElementById("fx-flash"); let t = 1000, max = 0;
+        for (let i = 0; i < 60; i++) { t += 16; golpesQ.bumbo = i % 10 ? 0 : 1; graveEnv = 1; passoModo(t, 1, true); max = Math.max(max, +fl.style.opacity || 0); }
+        golpesQ.bumbo = 0; escolherModo("");
+        const clarao = getComputedStyle(document.getElementById("disc"), "::before").display;
+        ir("temas"); abrirPorta("aparencia"); await new Promise((ok) => setTimeout(ok, 300));
+        const opcao = !!document.querySelector('[data-tg="semPisca"]');
+        const b = JSON.parse(JSON.stringify(gerarBackup())); cfg.semPisca = false; restaurarBackup(b);
+        return { max, clarao, opcao, volta: cfg.semPisca };
+      });
+      assert.equal(r.max, 0, "sem flash do modo");
+      assert.equal(r.clarao, "none", "sem o clarão branco da capa (Aura Phonk)");
+      assert.equal(r.opcao, true, "a opção está em Aparência › Efeitos");
+      assert.equal(r.volta, true, "o backup leva a opção");
     },
   },
   {

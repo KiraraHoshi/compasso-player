@@ -2,6 +2,7 @@
 
 ## 1.28.0
 - Ajustes internos de som e de tela, preparando novidades.
+- **Sem piscadas:** nova opção em Ajustes › Aparência › Efeitos que tira os clarões que acompanham a batida, para quem é sensível a luz piscando.
 - O APK de teste do GitHub agora se chama **"Orolon Teste"** e é um app separado: instala ao lado da versão da Google Play, sem precisar desinstalar. Para levar seus dados, salve o backup num e restaure no outro.
 
 ## 1.27.2

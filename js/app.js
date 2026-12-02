@@ -105,7 +105,7 @@ const eqIcone = () => '<span class="eq" aria-hidden="true"><i></i><i></i><i></i>
 
 /* ===================== Ajustes e temas ===================== */
 const cfg = Object.assign(
-  { tema: null, ajustes: {}, amb: true, ambF: 0.7, reage: true, batF: 0.7, exemplos: true, ord: "recentes", fade: true, tela: false, anterior: "reiniciar", autoTocar: false, tocarFone: false, pausarFone: true, vol: 0.8, amp: 1, reverb: "nenhum", largura: 1, apGraves: 0, apAgudos: 0, apInt: 0, mudo: false, coracoes: true, aura: true, era: "off", eraRuido: true, visual: "relogio", xfade: 0, vel: 1, nivelar: false, corCapa: true, formaCapa: "quadrada", ledCor: "arte", modoEdit: "" },
+  { tema: null, ajustes: {}, amb: true, ambF: 0.7, reage: true, batF: 0.7, exemplos: true, ord: "recentes", fade: true, tela: false, anterior: "reiniciar", autoTocar: false, tocarFone: false, pausarFone: true, vol: 0.8, amp: 1, reverb: "nenhum", largura: 1, apGraves: 0, apAgudos: 0, apInt: 0, mudo: false, coracoes: true, aura: true, era: "off", eraRuido: true, visual: "relogio", xfade: 0, vel: 1, nivelar: false, corCapa: true, formaCapa: "quadrada", ledCor: "arte", modoEdit: "", semPisca: false },
   guardado.get("compasso.cfg", {})
 );
 const salvarCfg = () => guardado.set("compasso.cfg", cfg);
@@ -284,6 +284,7 @@ function aplicarEfeitos() {
   const r = document.documentElement.style;
   r.setProperty("--ambk", cfg.amb ? cfg.ambF : 0);
   r.setProperty("--beatk", cfg.reage ? cfg.batF : 0);
+  if (cfg.semPisca) APP.dataset.sempisca = "1"; else delete APP.dataset.sempisca; // sem flash dos modos nem o clarão da capa
 }
 let coresAplicadas = "";
 const aplicarTema = () => {
@@ -1285,7 +1286,7 @@ const ESTILOS_AURA = {
   lofi: { soco: 0.022, tremida: 0, clarao: 0, solta: 0.07, grao: true, balanco: 1.7, vagalume: true, cores: [[242, 195, 139], [201, 138, 155]] },
   oitenta: { soco: 0.06, tremida: 0, clarao: 0.14, solta: 0.18, varredura: true, neon: true, cores: [[255, 79, 216], [61, 232, 255]] },
 };
-const estiloAura = () => (APP.dataset.visual === "aura" && Object.prototype.hasOwnProperty.call(ESTILOS_AURA, cfg.auraEst) && ESTILOS_AURA[cfg.auraEst]) || ESTILOS_AURA.padrao; // só a Aura tem estilo
+const estiloAura = () => (APP.dataset.visual === "aura" && !receitaModoSegura() && Object.prototype.hasOwnProperty.call(ESTILOS_AURA, cfg.auraEst) && ESTILOS_AURA[cfg.auraEst]) || ESTILOS_AURA.padrao; // só a Aura tem estilo
 /* Phonk: a cada bumbo a capa leva um tranco para um lado qualquer e volta sozinha, indo e vindo cada vez menos. */
 function criarTremida() {
   const t = { x: 0, y: 0 }; let ax = 0, ay = 0, fase = 0;
@@ -1467,15 +1468,14 @@ function quadro(ts) {
     const k = cfg.reage ? cfg.batF : 0, env = Math.max(0, Math.min(1, (graveEnv - gravePiso * 0.88) / Math.max(0.12, 1 - gravePiso * 0.88)));
     const E = calmo ? ESTILOS_AURA.padrao : estiloAura(), agE = performance.now(); // com "reduzir movimento" o estilo só muda as cores
     escDisco = molaCapa.passo(ativo ? golpeBumbo : 0, k, env, agE, fqQ, E.soco); // soco no bumbo, volta como mola e respira pouco entre as batidas
-    const modoTela = APP.dataset.visual === "modo"; // 1.28: a capa do modo tem transform próprio
-    const ev = escDisco.toFixed(3); if (svgOk && !modoTela && ev !== ultEsc) { ultEsc = ev; DIAL.style.setProperty("--ds", ev); }
+    const ev = escDisco.toFixed(3); if (svgOk && ev !== ultEsc) { ultEsc = ev; DIAL.style.setProperty("--ds", ev); }
     const tr = tremidaCapa.passo(E, ativo ? golpeBumbo : 0, k, fqQ); // o golpe dura um quadro: a conta roda sempre
     if (E.balanco) { if (playing) balFase += (fqQ * 16.667) / 1300; balAmp += ((playing ? 1 : 0) - balAmp) * (1 - Math.pow(0.93, fqQ)); } else balAmp = 0; // Lo-fi: a capa balança devagar enquanto a música toca e endireita ao pausar
-    if (svgOk && !modoTela) pintarFxCapa(tr.x, tr.y, E.balanco ? Math.sin(balFase) * E.balanco * balAmp : 0, ativo && E.clarao ? Math.min(1, escuta.O.caixa.env * E.clarao * k) : 0);
-    if (svgOk && !modoTela) pintarTranco(E.zoom && ativo ? escuta.O.bumbo.env * k : 0, E.vinheta); // Phonk: o golpe pega a tela toda, não só a capa
+    if (svgOk) pintarFxCapa(tr.x, tr.y, E.balanco ? Math.sin(balFase) * E.balanco * balAmp : 0, ativo && E.clarao ? Math.min(1, escuta.O.caixa.env * E.clarao * k) : 0);
+    if (svgOk) pintarTranco(E.zoom && ativo ? escuta.O.bumbo.env * k : 0, E.vinheta); // Phonk: o golpe pega a tela toda, não só a capa
     if (E.grao && playing && FX_AURA && agE - ultGrao > 90) { ultGrao = agE; FX_AURA.style.transform = `translate3d(${(Math.random() * 96) | 0}px,${(Math.random() * 96) | 0}px,0)`; } // o chuvisco muda de lugar ~11 vezes por segundo (só desloca a camada, sem repintar)
   }
-  if (naTela && APP.dataset.visual === "modo" && typeof passoModo === "function") passoModo(performance.now(), fqQ, ativo, svgOk); // 1.28: modo Edit (js/modos.js); escreve só no ritmo dos desenhos (~60/s)
+  if (naTela && APP.dataset.modo && typeof passoModo === "function") passoModo(performance.now(), fqQ, ativo, svgOk); // 1.28: modo Edit (js/modos.js); escreve só no ritmo dos desenhos (~60/s)
   if (naTela && playing) medirQuadro();
   if (!leve || (quadros++ & 1)) desenharViz();
   requestAnimationFrame(quadro);
@@ -2017,6 +2017,7 @@ function renderTemas() {
       <p class="note">${T("Desliga as animações que mais pesam. Bom para celulares mais simples ou se a rolagem estiver travando.")}</p>
       <div class="opt"><span id="l-fluido">${T("Fluidez máxima (90/120 Hz)")}</span><button class="tg" data-alternar-fluido role="switch" aria-checked="${!!cfg.fluido}" aria-labelledby="l-fluido"></button></div>
       <p class="note">${T("Usa a taxa inteira da tela nas animações do Tocando agora. Fica mais liso, mas gasta mais bateria e pode esquentar o aparelho. Não muda nada em telas de 60 Hz nem com o modo leve ligado.")}</p>
+      ${tg("semPisca", T("Sem piscadas"))}<p class="note">${T("Tira os clarões que acompanham a batida. Bom para quem é sensível a luz piscando.")}</p>
       ${tg("amb", T("Luz de fundo com as cores da capa"))}${faixaAjuste("ambF", T("Intensidade da luz"), cfg.amb)}
       ${tg("reage", T("Reagir à batida da música"))}${faixaAjuste("batF", T("Força da batida"), cfg.reage)}
       <div class="opt"><span>${T("Imagem de fundo")}</span><div class="btns"><button class="btn ghost sm" data-fundo>${ico("image", 18)}${temFundo() ? T("Trocar") : T("Escolher")}</button>${temFundo() ? `<button class="btn ghost sm" data-semfundo>${T("Tirar")}</button>` : ""}</div></div>
@@ -3407,7 +3408,7 @@ function restaurarBackup(o) {
   for (const t of o.temas || []) { try { const v = validarTema(t); if (!meusTemas.some((m) => m.nome === v.nome)) { v.id = uid("t"); meusTemas.push(v); } } catch (err) { /* tema inválido: pula */ } }
   salvarTemas();
   const aj = o.ajustes || {};
-  for (const k of ["amb", "ambF", "reage", "batF", "fade", "tela", "anterior", "ord", "exemplos", "exemplosMexeu", "sonoTerminar", "fundoBlur", "fundoVeu", "era", "eraRuido", "visual", "xfade", "vel", "nivelar", "vol", "mudo", "volRec", "leve", "fluido", "coracoes", "corCapa", "formaCapa", "ledCor", "auraEst", "auraCorCapa", "amp", "avisoAmp", "reverb", "largura", "apGraves", "apAgudos", "apInt", "autoTocar", "tocarFone", "pausarFone", "modoEdit"]) if (k in aj) cfg[k] = aj[k];
+  for (const k of ["amb", "ambF", "reage", "batF", "fade", "tela", "anterior", "ord", "exemplos", "exemplosMexeu", "sonoTerminar", "fundoBlur", "fundoVeu", "era", "eraRuido", "visual", "xfade", "vel", "nivelar", "vol", "mudo", "volRec", "leve", "fluido", "coracoes", "corCapa", "formaCapa", "ledCor", "auraEst", "auraCorCapa", "amp", "avisoAmp", "reverb", "largura", "apGraves", "apAgudos", "apInt", "autoTocar", "tocarFone", "pausarFone", "modoEdit", "semPisca"]) if (k in aj) cfg[k] = aj[k];
   if (!(typeof modoValido === "function" && modoValido(cfg.modoEdit))) cfg.modoEdit = ""; // 1.28: modo Edit de backup adulterado ou de versão futura vira desligado
   if (aj.eq && Array.isArray(aj.eq.g)) cfg.eq = Object.assign(cfg.eq, aj.eq);
   if (aj.tema && temaPorId(aj.tema)) cfg.tema = aj.tema;
@@ -3677,8 +3678,8 @@ function montarEra() {
 function ajustarRuido() { if (ruido && ctx) ruido.g.gain.setTargetAtTime(playing && cfg.eraRuido ? ruido.nivel : 0, ctx.currentTime, 0.12); }
 function aplicarVisual() {
   const a = $("app");
-  a.dataset.visual = receitaModoSegura() ? "modo" : VISUAIS[cfg.visual] ? cfg.visual : "relogio"; // 1.28: o modo Edit assume a tela (cfg.visual continua o da pessoa)
-  capaQuad = a.dataset.visual === "modo" || (cfg.formaCapa !== "redonda" && ["aura", "espectro", "anel"].includes(a.dataset.visual)); // no Relógio a capa é sempre redonda: ponteiro não combina com capa quadrada
+  a.dataset.visual = VISUAIS[cfg.visual] ? cfg.visual : "relogio"; // 1.28: o modo Edit não prende o mostrador; os efeitos dele moram na capa (js/modos.js)
+  capaQuad = cfg.formaCapa !== "redonda" && ["aura", "espectro", "anel"].includes(a.dataset.visual); // no Relógio a capa é sempre redonda: ponteiro não combina com capa quadrada
   a.dataset.capa = capaQuad ? "quadrada" : "";
   { const e = estiloAura(); a.dataset.estilo = e === ESTILOS_AURA.padrao ? "" : cfg.auraEst; if (e.grao) prepararGrao(); else if (FX_AURA) FX_AURA.style.transform = ""; atualizarCorViz(); } // a escolha "seguir a capa" é outra nos estilos com cores próprias
   zerarPicosRelogio(); acordarViz();
@@ -3740,7 +3741,6 @@ let auraNiv = new Float32Array(64), auraLimpa = true;
 /* Aura: um anel suave em volta da capa (Relógio e Vinil) que respira com a música, sem exagero */
 const temAura = (v) => v === "aura" && APP.dataset.letra !== "1";
 function desenharViz() {
-  if (APP.dataset.visual === "modo") { if (!auraLimpa) { const cv = $("viz"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); auraLimpa = true; } return; } // 1.28: no modo Edit só a capa aparece
   const v = cfg.visual, aura = temAura(v);
   if ((!VIZ_TELA.has(v) && !aura) || $("app").dataset.view !== "tocando") {
     if (!aura && !auraLimpa && (v === "relogio" || v === "vinil")) { const cv = $("viz"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); auraLimpa = true; }

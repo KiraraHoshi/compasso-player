@@ -34,7 +34,7 @@
     <section class="view" id="v-tocando" aria-label="Tocando agora">
       <div class="np-top"><span class="np-lado"><button class="ic sm" id="b-voltar" aria-label="Voltar"></button><button class="ic sm" id="b-pincel" aria-label="Personalizar o Tocando"></button></span><p class="sub clip" id="np-ctx">Tocando agora</p><span class="np-lado fim"><button class="ic sm" id="b-palco" aria-label="Tela cheia"></button></span></div>
       <p class="hora" id="hora" aria-hidden="true"></p>
-      <div class="dial"><svg viewBox="0 0 200 200" id="ticks" aria-hidden="true"></svg><div class="disc" id="disc"><span class="gira"><span class="selo" id="selo"></span></span></div><canvas id="viz" aria-hidden="true"></canvas><div class="cena" id="cena" aria-hidden="true"></div><button class="modo-selo" id="selo-modo" hidden></button></div>
+      <div class="dial"><svg viewBox="0 0 200 200" id="ticks" aria-hidden="true"></svg><div class="disc" id="disc"><span class="gira"><span class="selo" id="selo"></span><canvas class="capa-fx" id="capa-fx" width="256" height="256" aria-hidden="true"></canvas></span></div><canvas id="viz" aria-hidden="true"></canvas><div class="cena" id="cena" aria-hidden="true"></div><button class="modo-selo" id="selo-modo" hidden></button></div>
       <div class="letra" id="letra" aria-label="Letra da música"></div>
       <div class="np-meta"><span aria-hidden="true"></span><div class="meta"><h1 class="clip" id="np-t"></h1><p class="sub clip" id="np-a"></p></div><button class="ic" id="b-fav" aria-label="Adicionar às favoritas"></button></div>
       <div class="seek">
@@ -64,7 +64,7 @@
     <section class="view" id="v-temas" aria-label="Temas"><div id="tm" class="stack"></div></section>
   </main>
   <div class="fx-aura" id="fx-aura" aria-hidden="true"></div>
-  <div class="fx-modo" id="fx-modo" aria-hidden="true"></div><div class="fx-flash" id="fx-flash" aria-hidden="true"></div>
+  <div class="fx-modo" id="fx-modo" aria-hidden="true"></div><canvas class="fx-cv" id="fx-cv" aria-hidden="true"></canvas><div class="fx-flash" id="fx-flash" aria-hidden="true"></div>
 
   <div class="mini" id="mini">
     <button class="tp" id="mini-open" aria-label="Abrir tocando agora"><span id="mini-th"></span><span class="grow"><span class="t clip" id="mini-t"></span><span class="sub clip" id="mini-a"></span></span></button>

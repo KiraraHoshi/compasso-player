@@ -56,6 +56,8 @@ const EN = {
  "Estilo da Aura": "Aura style",
  "Padrão": "Default",
  "Fluidez máxima (90/120 Hz)": "Maximum smoothness (90/120 Hz)",
+ "Sem piscadas": "No flashing",
+ "Tira os clarões que acompanham a batida. Bom para quem é sensível a luz piscando.": "Removes the flashes that follow the beat. Good for anyone sensitive to flashing light.",
  "Usa a taxa inteira da tela nas animações do Tocando agora. Fica mais liso, mas gasta mais bateria e pode esquentar o aparelho. Não muda nada em telas de 60 Hz nem com o modo leve ligado.": "Uses the screen's full refresh rate for the Now Playing animations. Smoother, but it uses more battery and can warm up the device. No effect on 60 Hz screens or with light mode on.",
  "Não deu para abrir as pastas do aparelho": "Couldn't open the device folders",
  "Pasta": "Folder",
