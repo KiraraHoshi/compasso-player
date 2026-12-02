@@ -35,6 +35,40 @@ function montarWww(env) { // roda o preparo da pasta www numa cópia mínima do 
     return readFileSync(join(dir, "www/js/app.js"), "utf8");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+// build.gradle e strings.xml como o Capacitor cria
+const GRADLE = `apply plugin: 'com.android.application'
+
+android {
+    namespace "com.joah.orolon"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.joah.orolon"
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+`;
+const STRINGS = `<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Orolon Player</string>
+    <string name="title_activity_main">Orolon Player</string>
+    <string name="package_name">com.joah.orolon</string>
+    <string name="custom_url_scheme">com.joah.orolon</string>
+</resources>
+`;
+function montarApkTeste(vezes = 1) { // roda o preparo do APK de teste num projeto Android mínimo
+  const dir = mkdtempSync(join(tmpdir(), "orolon-apkteste-")), g = join(dir, "android/app/build.gradle"), s = join(dir, "android/app/src/main/res/values/strings.xml");
+  try {
+    mkdirSync(join(s, ".."), { recursive: true }); writeFileSync(g, GRADLE); writeFileSync(s, STRINGS);
+    for (let i = 0; i < vezes; i++) execFileSync(process.execPath, [join(RAIZ, "scripts/apk-teste-android.mjs")], { cwd: dir, stdio: "pipe" });
+    return { gradle: readFileSync(g, "utf8"), strings: readFileSync(s, "utf8") };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
 const permissoes = (xml) => (xml.match(/<uses-permission[^>]*>/g) || []);
 function montarActivity() { // roda o preparo do plugin num projeto Android mínimo e devolve a MainActivity gerada
   const dir = mkdtempSync(join(tmpdir(), "orolon-activity-")), pasta = join(dir, "android/app/src/main/java/com/joah/orolon");
@@ -152,6 +186,29 @@ export default [
         assert.match(y, /merged_manifests/, f + ": confere o manifesto final");
         assert.match(y, /grep -q 'android\.permission\.INTERNET"' "\$M"; then echo "::error[^\n]*exit 1/, f + ": falha se a internet estiver lá");
       }
+    },
+  },
+  {
+    nome: "o APK de teste é outro app (com.joah.orolon.teste, \"Orolon Teste\"): instala ao lado da versão da Google Play, sem desinstalar",
+    node: true,
+    rodar: async () => {
+      const r = montarApkTeste(2); // duas vezes: não repete nada
+      assert.equal((r.gradle.match(/applicationIdSuffix "\.teste"/g) || []).length, 1, "sufixo do pacote uma vez só");
+      assert.match(r.gradle, /buildTypes\s*\{[\s\S]*debug\s*\{[^}]*applicationIdSuffix "\.teste"/, "só no APK de teste (debug)");
+      assert.match(r.gradle, /applicationId "com\.joah\.orolon"/, "o pacote base continua o da loja");
+      assert.match(r.strings, /<string name="app_name">Orolon Teste<\/string>/);
+      assert.match(r.strings, /<string name="title_activity_main">Orolon Teste<\/string>/, "o nome embaixo do ícone");
+      assert.match(r.strings, /<string name="package_name">com\.joah\.orolon<\/string>/, "o resto não muda");
+    },
+  },
+  {
+    nome: "só o envio de teste muda o pacote; o da loja continua com.joah.orolon",
+    node: true,
+    rodar: async () => {
+      assert.match(ler(".github/workflows/android.yml"), /node scripts\/apk-teste-android\.mjs/);
+      assert.doesNotMatch(ler(".github/workflows/android-loja.yml"), /apk-teste-android/);
+      // o plugin separa a marca do backup do app de teste (as cópias de um não apagam as do outro na mesma pasta)
+      assert.match(ler("android-plugin/MusicasPlugin.java"), /pacote\.endsWith\("\.teste"\)\) id = id \+ ":" \+ pacote/);
     },
   },
 ];

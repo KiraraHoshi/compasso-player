@@ -51,6 +51,8 @@ jobs:
         run: |
           # chave fixa: cada APK de teste novo atualiza o anterior sem desinstalar
           node scripts/chave-teste-android.mjs
+          # outro app (com.joah.orolon.teste, "Orolon Teste"): instala ao lado da versão da Google Play
+          node scripts/apk-teste-android.mjs
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon

@@ -6,6 +6,7 @@ O app Android é o mesmo site, empacotado com o [Capacitor](https://capacitorjs.
 
 Cada envio que mexe no app (na `main` ou em qualquer branch) gera um APK de teste, publicado em **Releases → Android (teste)**. A página diz de qual branch ele veio; o último envio substitui o anterior.
 Ele é assinado com a chave fixa de `android-teste/`, então cada versão nova instala por cima da anterior.
+Desde a 1.28 ele é outro app: pacote `com.joah.orolon.teste`, nome **"Orolon Teste"** (`scripts/apk-teste-android.mjs`, só no envio de teste). Instala ao lado da versão da Play.
 
 ## Versão da Google Play (.aab)
 
@@ -49,7 +50,8 @@ O app ocupa a tela de ponta a ponta, como a Google pede para o Android 15+ (SDK 
 
 ## APK de teste e versão da Play
 
-As duas são assinadas com chaves diferentes e têm o mesmo `appId`, então uma não instala por cima da outra. Para trocar, faça um backup no app, desinstale e instale a outra (desinstalar apaga os dados).
+Desde a 1.28 são dois apps separados (`com.joah.orolon.teste` e `com.joah.orolon`): os dois ficam instalados juntos, cada um com os seus dados. Para levar a biblioteca e os ajustes de um para o outro, salve o backup num e restaure no outro. Na mesma pasta de backup, cada um grava com a sua marca e não apaga as cópias do outro.
+Quem tem um APK de teste anterior à 1.28 (pacote `com.joah.orolon`, chave de teste) fica com ele como estava; o novo aparece como um app a mais. Depois de passar os dados, o antigo pode ser desinstalado.
 
 ## Política de privacidade
 
