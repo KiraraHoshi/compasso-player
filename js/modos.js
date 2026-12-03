@@ -28,7 +28,7 @@ const modoValido = (k) => typeof k === "string" && Object.prototype.hasOwnProper
 /* Quem não apoia experimenta um modo por PREVIA.dur; depois ele desliga e só abre outra prévia passada PREVIA.espera.
    A hora da próxima fica só neste aparelho (fora do backup) e é marcada já no começo: fechar e abrir o app não dá prévia nova.
    A prévia nunca grava em cfg.modoEdit. Escondida: "liberada" só vira true no APK de teste (scripts/preparar-www.mjs, OROLON_TESTE=1). */
-const PREVIA = { liberada: false, dur: 30000, espera: 15 * 60000 }; // espera de 15 min: a confirmar com o Jo-ah (1 h? uma por dia?)
+const PREVIA = { liberada: false, dur: 30000, espera: 15 * 60000 }; // espera de 15 min (decidido pelo Jo-ah em 03/12/2026)
 const CHAVE_PREVIA = "compasso.previaModo";
 const PV = { k: "", fim: 0, prox: 0 }; // prox: a espera também na memória (localStorage cheio ou bloqueado não dá prévias sem limite)
 const temApoio = () => typeof apoioAtivo === "function" && apoioAtivo();
