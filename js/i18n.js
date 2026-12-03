@@ -49,7 +49,7 @@ const EN = {
  "Seu cartão de {0}": "Your {0} card",
  "Modo de teste do apoio ligado": "Supporter test mode on", "Modo de teste": "Test mode", "Frase": "Phrase", "Frase incorreta": "Wrong phrase",
  "Velocidade do modo Edit": "Edit mode speed", "A velocidade segue o modo Edit.": "The speed follows the Edit mode.", "Desligar modo": "Turn mode off",
- "Modo Edit": "Edit mode", "Muda o som e o visual juntos.": "Changes the sound and the visuals together.", "Modo Edit: {0}. Toque para mudar": "Edit mode: {0}. Tap to change",
+ "Modo Edit": "Edit mode", "Muda o som e o visual juntos.": "Changes the sound and the visuals together.", "Modo Edit: {0}. Toque para mudar": "Edit mode: {0}. Tap to change", "Faz parte do apoio · nova prévia em {0}": "Part of the supporter pack · next preview in {0}", "A prévia acabou. Os Modos Edit fazem parte do apoio.": "The preview is over. Edit modes are part of the supporter pack.", "Prévia: {0} restantes. Faz parte do apoio.": "Preview: {0} left. Part of the supporter pack.", "Experimente por {0} s. Faz parte do apoio.": "Try it for {0} s. Part of the supporter pack.",
  "Modo de teste do apoio desligado": "Supporter test mode off",
  "Escuro": "Dark",
  "Claro": "Light",

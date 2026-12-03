@@ -42,11 +42,11 @@ document.addEventListener("click", (e) => {
   ultToqueVersao = agora;
   if (++toquesVersao < 7) return;
   toquesVersao = 0;
-  if (apoioAtivo()) { try { localStorage.removeItem(CHAVE_APOIO_TESTE); } catch (err) { /* sem armazenamento */ } toast(T("Modo de teste do apoio desligado")); if (typeof reaplicarModo === "function") reaplicarModo(); return; } // 1.28: um modo Edit ligado deixa de valer na hora
+  if (apoioAtivo()) { try { localStorage.removeItem(CHAVE_APOIO_TESTE); } catch (err) { /* sem armazenamento */ } toast(T("Modo de teste do apoio desligado")); if (typeof fecharPrevia === "function") fecharPrevia(false, false); if (typeof reaplicarModo === "function") reaplicarModo(); return; } // 1.28: um modo Edit ligado deixa de valer na hora
   perguntar(T("Modo de teste"), T("Frase"), "", T("Ligar"), async (frase) => {
     if (!(await confereFrase(frase))) { toast(T("Frase incorreta")); return; }
     try { localStorage.setItem(CHAVE_APOIO_TESTE, "1"); } catch (err) { /* sem armazenamento */ }
-    toast(T("Modo de teste do apoio ligado")); if (typeof reaplicarModo === "function") reaplicarModo();
+    toast(T("Modo de teste do apoio ligado")); if (typeof fecharPrevia === "function") fecharPrevia(false, false); if (typeof reaplicarModo === "function") reaplicarModo();
   });
 });
 /* 1.27.2: o código é público, então os 7 toques sozinhos não ligam: pedem uma frase que só o autor sabe.

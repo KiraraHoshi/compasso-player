@@ -24,11 +24,69 @@ const MODOS = {
     tinta: false, rebobinar: false, croma: 1, brilhos: false, linhas: true, flashBumbo: 0.1, flashDrop: 0.15 },
 };
 const modoValido = (k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(MODOS, k);
-function modoAtual() { return typeof apoioAtivo === "function" && apoioAtivo() && modoValido(cfg.modoEdit) ? cfg.modoEdit : ""; }
+/* ===================== Prévia (1.28) ===================== */
+/* Quem não apoia experimenta um modo por PREVIA.dur; depois ele desliga e só abre outra prévia passada PREVIA.espera.
+   A hora da próxima fica só neste aparelho (fora do backup) e é marcada já no começo: fechar e abrir o app não dá prévia nova.
+   A prévia nunca grava em cfg.modoEdit. Escondida: "liberada" só vira true no APK de teste (scripts/preparar-www.mjs, OROLON_TESTE=1). */
+const PREVIA = { liberada: false, dur: 30000, espera: 15 * 60000 }; // espera de 15 min: a confirmar com o Jo-ah (1 h? uma por dia?)
+const CHAVE_PREVIA = "compasso.previaModo";
+const PV = { k: "", fim: 0, prox: 0 }; // prox: a espera também na memória (localStorage cheio ou bloqueado não dá prévias sem limite)
+const temApoio = () => typeof apoioAtivo === "function" && apoioAtivo();
+const emPrevia = () => !!PV.k && Date.now() < PV.fim;
+function proximaPrevia() { // hora (Date.now) em que a próxima prévia libera; 0 = livre
+  let v = 0; try { v = Number(localStorage.getItem(CHAVE_PREVIA)); } catch (e) { /* sem armazenamento */ }
+  if (!Number.isFinite(v) || v < 0) v = 0;
+  v = Math.max(v, PV.prox);
+  if (!v) return 0;
+  return Math.min(v, Date.now() + PREVIA.dur + PREVIA.espera); // relógio voltado ou dado mexido: nunca mais que uma prévia inteira e a espera
+}
+const relogioPrevia = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m}:${String(ss).padStart(2, "0")}`; };
+function abrirPrevia(k) {
+  const agora = Date.now(), prox = proximaPrevia();
+  if (prox > agora) { toast(T("Faz parte do apoio · nova prévia em {0}", relogioPrevia(prox - agora))); return false; }
+  PV.k = k; PV.fim = agora + PREVIA.dur; PV.prox = PV.fim + PREVIA.espera;
+  try { localStorage.setItem(CHAVE_PREVIA, String(PV.prox)); } catch (e) { /* sem armazenamento */ }
+  return true;
+}
+function fecharPrevia(avisar, reaplicar = true) {
+  const tinha = !!PV.k; PV.k = ""; PV.fim = 0;
+  if (!tinha) return;
+  if (reaplicar) reaplicarModo(); // o som e a tela voltam como a pessoa deixou
+  if (avisar && !temApoio()) toast(T("A prévia acabou. Os Modos Edit fazem parte do apoio."));
+  atualizarNotaPrevia();
+  for (const b of document.querySelectorAll("#sheet-b [data-modo-edit]")) { const on = b.dataset.modoEdit === modoAtual(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } // folha aberta: o chip apaga junto
+}
+/* Sem relógio próprio (regra do laço único): o relógio de 1 s do app.js e o timeupdate dos tocadores, que rodam mesmo com a tela apagada, chamam estes dois. */
+function vigiarPrevia() { if (PV.k && !emPrevia()) fecharPrevia(true); }
+function passoRelogioPrevia() {
+  vigiarPrevia();
+  if (PV.k) textoSeloModo();
+  atualizarNotaPrevia(); // só existe com a folha aberta
+}
+function notaPrevia() {
+  const agora = Date.now(), prox = proximaPrevia();
+  if (emPrevia()) return T("Prévia: {0} restantes. Faz parte do apoio.", relogioPrevia(PV.fim - agora));
+  if (prox > agora) return T("Faz parte do apoio · nova prévia em {0}", relogioPrevia(prox - agora));
+  return T("Experimente por {0} s. Faz parte do apoio.", Math.round(PREVIA.dur / 1000));
+}
+function atualizarNotaPrevia() { const n = document.getElementById("previa-nota"); if (n) { const t = notaPrevia(); if (n.textContent !== t) n.textContent = t; } }
+
+function modoAtual() {
+  if (temApoio()) return modoValido(cfg.modoEdit) ? cfg.modoEdit : "";
+  return PREVIA.liberada && emPrevia() && modoValido(PV.k) ? PV.k : ""; // sem apoio: só a prévia
+}
 function receitaModo() { const k = modoAtual(); return k ? MODOS[k] : null; }
 
 /* Liga ou desliga (k = "" desliga). Reaplica o som (velocidade, tom e efeitos) e a tela. */
 function escolherModo(k) {
+  if (!temApoio() && PREVIA.liberada) { // prévia: nada vai para cfg
+    if (PV.k && !emPrevia()) fecharPrevia(true);
+    if (!modoValido(k)) fecharPrevia(false); // "Desligado" encerra; a espera continua valendo
+    else if (emPrevia()) { PV.k = k; reaplicarModo(); } // trocar dentro da prévia não gasta outra
+    else if (abrirPrevia(k)) reaplicarModo();
+    return;
+  }
   cfg.modoEdit = modoValido(k) ? k : "";
   salvarCfg();
   reaplicarModo();
@@ -220,15 +278,21 @@ function desenharTelaModo(agora) {
 /* ===================== Controles ===================== */
 /* Linha no topo da folha Personalizar (só com apoio) e selo no Tocando agora com o nome do modo; o selo abre a folha. */
 function htmlModoEdit() {
-  if (!(typeof apoioAtivo === "function" && apoioAtivo())) return "";
+  const apoio = temApoio();
+  if (!apoio && !PREVIA.liberada) return "";
   return `<p class="t">${T("Modo Edit")}</p>` + chipsDe([["", T("Desligado")]].concat(Object.entries(MODOS).map(([k, m]) => [k, m.nome])), modoAtual(), "data-modo-edit")
-    + `<p class="note">${T("Muda o som e o visual juntos.")}</p>`;
+    + `<p class="note">${T("Muda o som e o visual juntos.")}</p>` + (apoio ? "" : `<p class="note" id="previa-nota">${notaPrevia()}</p>`);
+}
+function textoSeloModo() { // nome do modo; na prévia, com o tempo que falta
+  const s = document.getElementById("selo-modo"); if (!s) return;
+  const k = modoAtual(), t = k ? MODOS[k].nome + (!temApoio() && emPrevia() ? " · " + relogioPrevia(PV.fim - Date.now()) : "") : "";
+  if (s.textContent !== t) s.textContent = t;
 }
 { const s = document.getElementById("selo-modo"); if (s) s.addEventListener("click", () => abrirPersonalizar()); }
 function aplicarModoVisual() {
   const k = modoAtual();
   if (k) APP.dataset.modo = k; else delete APP.dataset.modo;
-  { const s = document.getElementById("selo-modo"); if (s) { s.hidden = !k; s.textContent = k ? MODOS[k].nome : ""; s.setAttribute("aria-label", k ? T("Modo Edit: {0}. Toque para mudar", MODOS[k].nome) : ""); } }
+  { const s = document.getElementById("selo-modo"); if (s) { s.hidden = !k; textoSeloModo(); s.setAttribute("aria-label", k ? T("Modo Edit: {0}. Toque para mudar", MODOS[k].nome) : ""); } }
   const m = receitaModo();
   if (m && m.satura !== 1) DIAL.style.setProperty("--me-sat", String(m.satura)); else DIAL.style.removeProperty("--me-sat");
   if (m && m.grao && typeof prepararGrao === "function") prepararGrao();

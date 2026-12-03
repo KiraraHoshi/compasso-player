@@ -9,4 +9,9 @@ if (process.env.OROLON_LOJA === "1") { // pacote da Google Play: o app fica sabe
   if (a.split(marca).length !== 2) throw new Error("não achei a marca da versão da loja no app.js");
   writeFileSync(f, a.replace(marca, "const DA_LOJA = true;"));
 }
-console.log("www/ pronta" + (process.env.OROLON_LOJA === "1" ? " (versão da Google Play)" : ""));
+if (process.env.OROLON_TESTE === "1") { // APK de teste: libera a prévia dos Modos Edit (escondida no site e na loja)
+  const f = "www/js/modos.js", a = readFileSync(f, "utf8"), marca = "liberada: false";
+  if (a.split(marca).length !== 2) throw new Error("não achei a marca da prévia no modos.js");
+  writeFileSync(f, a.replace(marca, "liberada: true"));
+}
+console.log("www/ pronta" + (process.env.OROLON_LOJA === "1" ? " (versão da Google Play)" : "") + (process.env.OROLON_TESTE === "1" ? " (APK de teste: prévia dos Modos Edit liberada)" : ""));

@@ -32,7 +32,7 @@ jobs:
 
       - name: Montar o projeto Android
         run: |
-          npm run www
+          OROLON_TESTE=1 npm run www
           npx cap add android
           node scripts/permissoes-android.mjs
           node scripts/musicas-android.mjs

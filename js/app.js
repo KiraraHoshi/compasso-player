@@ -827,7 +827,7 @@ function prepararAudio() {
     ctx.createMediaElementSource(a).connect(g); g.connect(entrada);
     a.onended = () => { if (a === el) fimDaFaixa(); };
     a.onplaying = () => { if (a === el) erros = 0; };
-    a.ontimeupdate = () => { if (a === el) vigiarTrecho(); }; // roda mesmo com a tela apagada, quando o desenho da tela para
+    a.ontimeupdate = () => { if (a === el) { vigiarTrecho(); if (typeof vigiarPrevia === "function") vigiarPrevia(); } }; // roda mesmo com a tela apagada, quando o desenho da tela para (1.28: fim da prévia dos Modos Edit)
     a.onloadedmetadata = () => { const x = cur(); if (a === el && x && !x.demo && a.dataset.id === x.id && isFinite(a.duration)) { x.d = a.duration; paint(); } };
     a.onerror = () => {
       const x = cur(); if (a !== el || !x || x.demo || a.dataset.id !== x.id || !playing) return;
@@ -2782,6 +2782,7 @@ setInterval(() => {
   if (playing && x && ultimoTick) registrarEscuta(x, Math.min(65, (agora - ultimoTick) / 1000));
   ultimoTick = playing ? agora : 0;
   verificarSono(); paintSono(); atualizarHora(); vigiarTrecho(); acertarAtrasoViz(); atualizarContinuar();
+  if (typeof passoRelogioPrevia === "function") passoRelogioPrevia(); // 1.28: contagem e fim da prévia dos Modos Edit
   if (playing && x) vigiarTroca(x, posAtual());
   if (statsSujo && agora - statsSalvo > 10000) salvarStats();
 }, 1000);
@@ -2928,7 +2929,7 @@ function abrirPersonalizar() {
     titulo: T("Personalizar o Tocando"), html: html(), baixa: true,
     clique(e) {
       const t = e.target;
-      const me = t.closest("[data-modo-edit]"); if (me) { escolherModo(me.dataset.modoEdit); refazer(); const b = $("sheet-b").querySelector(`[data-modo-edit="${cfg.modoEdit}"]`); if (b) b.focus(); return; } // 1.28
+      const me = t.closest("[data-modo-edit]"); if (me) { escolherModo(me.dataset.modoEdit); refazer(); const b = $("sheet-b").querySelector(`[data-modo-edit="${modoAtual()}"]`); if (b) b.focus(); return; } // 1.28 (na prévia o modo não fica em cfg)
       const v = t.closest("[data-vis]"); if (v) { escolherVisual(v.dataset.vis); refazer(); const b = $("sheet-b").querySelector(`[data-vis="${v.dataset.vis}"]`); if (b) b.focus(); return; }
       const lc = t.closest("[data-ledcor]"); if (lc) { cfg.ledCor = lc.dataset.ledcor; salvarCfg(); ledId = null; prepararLed(cur()); return refazer(); }
       const fo = t.closest("[data-forma]"); if (fo) { cfg.formaCapa = fo.dataset.forma; salvarCfg(); aplicarVisual(); return refazer(); }
