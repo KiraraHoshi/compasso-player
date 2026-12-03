@@ -2,6 +2,7 @@
 
 ## 1.28.0
 - Ajustes internos de som e de tela, preparando novidades.
+- **No computador, as fileiras que andam para o lado** (os mostradores em Personalizar e "Tocadas há pouco" no Início) agora andam com a rodinha do mouse e arrastando com o mouse, sem precisar de barra de rolagem.
 - **Sem piscadas:** nova opção em Ajustes › Aparência › Efeitos que tira os clarões que acompanham a batida, para quem é sensível a luz piscando.
 - O APK de teste do GitHub agora se chama **"Orolon Teste"** e é um app separado: instala ao lado da versão da Google Play, sem precisar desinstalar. Para levar seus dados, salve o backup num e restaure no outro.
 

@@ -2924,7 +2924,7 @@ function abrirPersonalizar() {
     ${tgCorCapa("pz-l-")}
     ${liga("amb", T("Luz de fundo com as cores da capa"))}${faixa("ambF", T("Intensidade da luz"), cfg.amb)}
     ${liga("reage", T("Reagir à batida da música"))}${faixa("batF", T("Força da batida"), cfg.reage)}`;
-  const refazer = () => { const r = $("sheet-b"), y = r.scrollTop; r.innerHTML = html(); r.scrollTop = y; };
+  const refazer = () => { const r = $("sheet-b"), y = r.scrollTop, m = r.querySelector(".minis"), x = m ? m.scrollLeft : 0; r.innerHTML = html(); r.scrollTop = y; const m2 = r.querySelector(".minis"); if (m2) m2.scrollLeft = x; }; // a fileira dos mostradores fica onde estava
   abrirFolha({
     titulo: T("Personalizar o Tocando"), html: html(), baixa: true,
     clique(e) {
@@ -4531,6 +4531,36 @@ $("b-shuf").innerHTML = ico("shuf"); $("b-prev").innerHTML = ico("prev", 28); $(
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 && !e.target.closest(".corte")) e.preventDefault(); }, { passive: false });
 document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
+/* 1.28: no PC, as fileiras que andam para o lado (mostradores na folha Personalizar, "Tocadas há pouco" no Início) andam com a rodinha
+   e arrastando com o mouse, como o dedo faz no celular. No toque quem rola continua sendo o navegador. */
+const FILEIRAS = ".minis,.ini-fileira";
+const fileiraDe = (alvo) => { const f = alvo && alvo.closest ? alvo.closest(FILEIRAS) : null; return f && f.scrollWidth > f.clientWidth + 1 ? f : null; };
+document.addEventListener("wheel", (e) => {
+  if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; // Shift e touchpad para o lado o navegador já faz
+  const f = fileiraDe(e.target); if (!f) return;
+  const d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? f.clientWidth : 1), max = f.scrollWidth - f.clientWidth;
+  if ((d < 0 && f.scrollLeft <= 0) || (d > 0 && f.scrollLeft >= max - 1)) return; // na ponta, a rodinha volta a rolar a tela
+  e.preventDefault();
+  f.classList.add("puxando"); clearTimeout(f._rodaT); f._rodaT = setTimeout(() => f.classList.remove("puxando"), 160); // sem encaixe enquanto a rodinha gira: passo pequeno (touchpad) não volta para o mesmo cartão
+  f.scrollBy({ left: d });
+}, { passive: false });
+let puxada = null, engolirClique = 0;
+document.addEventListener("pointerdown", (e) => {
+  engolirClique = 0; // um gesto novo: o clique dele vale
+  if (e.pointerType !== "mouse" || e.button !== 0) return;
+  const f = fileiraDe(e.target); if (f) puxada = { f, x: e.clientX, s: f.scrollLeft, mexeu: false };
+});
+document.addEventListener("pointermove", (e) => {
+  const p = puxada; if (!p) return;
+  const dx = e.clientX - p.x;
+  if (!p.mexeu) { if (Math.abs(dx) < 10) return; p.mexeu = true; p.f.classList.add("puxando"); } // a classe tira o encaixe enquanto arrasta
+  p.f.scrollLeft = p.s - dx;
+});
+const soltarFileira = () => { const p = puxada; puxada = null; if (p && p.mexeu) { p.f.classList.remove("puxando"); engolirClique = performance.now() + 400; } };
+addEventListener("pointerup", soltarFileira); addEventListener("pointercancel", soltarFileira);
+document.addEventListener("click", (e) => { if (engolirClique && performance.now() < engolirClique) { engolirClique = 0; e.preventDefault(); e.stopPropagation(); } }, true); // soltar depois de arrastar não é clique
+document.addEventListener("dragstart", (e) => { if (fileiraDe(e.target)) e.preventDefault(); }); // a capa não sai arrastada como imagem
 
 /* Botão voltar do Android: desfaz um passo de cada vez, como nos outros apps; na tela inicial, só minimiza (a música continua) */
 function voltarUmPasso() {
