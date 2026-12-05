@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 1.28.1
+- **Android: o símbolo do Orolon aparece na notificação de mídia** (e na barra de cima, quando o celular mostra ícones de notificações silenciosas), no lugar de um alto-falante genérico. Pedido de um testador.
+
 ## 1.28.0
 - Ajustes internos de som e de tela, preparando novidades.
 - **No computador, as fileiras que andam para o lado** (os mostradores em Personalizar e "Tocadas há pouco" no Início) agora andam com a rodinha do mouse e arrastando com o mouse, sem precisar de barra de rolagem.

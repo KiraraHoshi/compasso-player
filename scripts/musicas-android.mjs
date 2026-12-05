@@ -1,6 +1,6 @@
 // Liga o plugin "Musicas" (android-plugin/MusicasPlugin.java) ao projeto Android gerado pelo Capacitor:
 // 1. copia o plugin para o pacote do app; 2. registra o plugin na MainActivity; 3. acrescenta a permissão de ler músicas.
-import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const raiz = "android/app/src/main/java";
@@ -48,4 +48,15 @@ if (!xml.includes('"android.permission.READ_MEDIA_AUDIO"')) linhas.push('    <us
 if (!xml.includes('"android.permission.READ_EXTERNAL_STORAGE"')) linhas.push('    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />');
 if (linhas.length) xml = xml.replace(/(\s*)<application/, `\n${linhas.join("\n")}\n$1<application`);
 writeFileSync(arq, xml);
+
+// 4. ícone pequeno da notificação de mídia (1.28.1): o logo do Orolon no lugar do alto-falante do plugin de mídia.
+//    O plugin usa R.drawable.ic_baseline_volume_up_24; um desenho com o mesmo nome no app vale no lugar do dele.
+const ICONE = "ic_baseline_volume_up_24";
+const servico = "node_modules/@capgo/capacitor-media-session/android/src/main/java/com/capgo/mediasession/MediaSessionService.java";
+if (existsSync(servico) && !readFileSync(servico, "utf8").includes("R.drawable." + ICONE)) {
+  console.error("O plugin de mídia não usa mais R.drawable." + ICONE + ": ache o nome novo do ícone pequeno e acerte scripts/musicas-android.mjs");
+  process.exit(1);
+}
+mkdirSync("android/app/src/main/res/drawable", { recursive: true });
+writeFileSync(`android/app/src/main/res/drawable/${ICONE}.xml`, readFileSync("android-plugin/ic_notificacao.xml", "utf8"));
 console.log("Plugin Musicas ligado em " + pacote);

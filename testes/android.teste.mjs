@@ -76,7 +76,7 @@ function montarActivity() { // roda o preparo do plugin num projeto Android mín
     mkdirSync(pasta, { recursive: true });
     writeFileSync(join(pasta, "MainActivity.java"), "package com.joah.orolon;\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n");
     writeFileSync(join(dir, "android/app/src/main/AndroidManifest.xml"), MODELO);
-    mkdirSync(join(dir, "android-plugin")); cpSync(join(RAIZ, "android-plugin/MusicasPlugin.java"), join(dir, "android-plugin/MusicasPlugin.java"));
+    cpSync(join(RAIZ, "android-plugin"), join(dir, "android-plugin"), { recursive: true }); // o plugin e o ícone da notificação
     execFileSync(process.execPath, [join(RAIZ, "scripts/musicas-android.mjs")], { cwd: dir, stdio: "pipe" });
     return readFileSync(join(pasta, "MainActivity.java"), "utf8");
   } finally { rmSync(dir, { recursive: true, force: true }); }

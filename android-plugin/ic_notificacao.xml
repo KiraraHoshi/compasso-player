@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone pequeno da notificação de mídia (barra de cima e cartão de mídia): o símbolo do Orolon (icons/orolon.svg) em branco.
+     scripts/musicas-android.mjs copia para res/drawable/ic_baseline_volume_up_24.xml, o nome que o plugin
+     @capgo/capacitor-media-session usa; o desenho do app vale no lugar do alto-falante do plugin.
+     O Android pinta este ícone pela transparência: só branco, o anel de fundo mais apagado. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,20 A30,30 0 1 1 20.3,45.3 A30,30 0 0 1 50,20 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.35"
+        android:strokeWidth="13" />
+    <path
+        android:pathData="M50 20 A30 30 0 1 1 20.3 45.3"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="13"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.3,45.3 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39.4,46.6 a2.6,2.6 0 0,1 5.2,0 v6.8 a2.6,2.6 0 0,1 -5.2,0 Z M47.4,42.6 a2.6,2.6 0 0,1 5.2,0 v14.8 a2.6,2.6 0 0,1 -5.2,0 Z M55.4,45.6 a2.6,2.6 0 0,1 5.2,0 v8.8 a2.6,2.6 0 0,1 -5.2,0 Z" />
+</vector>
